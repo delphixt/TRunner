@@ -7,6 +7,9 @@ Settings (原始文件).json
 *.zip
 Screens/
 *.png
+# README 配图与宣传海报需要入库（取消上面的 *.png 忽略）
+!docs/images/
+!docs/images/*.png
 docs/Git推送说明.md
 
 # 编辑器/系统杂项
