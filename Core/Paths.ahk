@@ -22,7 +22,7 @@ TRStatePath(name) {
     return TRDataDir() "\" name
 }
 
-; 截图统一目录（V0.27 存在 Screenshots 与 TRunner\Screens 两个目录，V0.28 合并）
+; 截图统一目录（统一到脚本目录下的 TRunner\Screens）
 TRShotsDir() {
     dir := TRDataDir() "\Screens"
     if !DirExist(dir)

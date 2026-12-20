@@ -1,9 +1,8 @@
 ; ======== Features/Apps/InstalledApps.ahk ========
 ; 已安装程序列表（开始菜单扫描 + 拼音首字母搜索）
 ;
-; 说明：V0.27 把 TopMostMark* / MW_* / HiddenMgr* 这一批全局变量声明在
-; 本文件顶部，属于历史遗留的位置错误（删除本模块会连带破坏"窗口隐藏"与
-; "置顶"功能）。V0.28 已全部迁移到 Core/Globals.ahk，此处不再声明。
+; 说明：TopMostMark* / MW_* / HiddenMgr* 等全局变量统一声明在 Core/Globals.ahk；
+; 此处不声明全局状态，删除本模块不会影响窗口隐藏与置顶功能。
 ;
 ;  4.2 已安装程序列表 —— 高性能版本
 ; ---------- 列出系统中已安装的应用程序，点击可快速启动 ----------
@@ -65,7 +64,7 @@ InstalledAppsCacheVersion := 2
 InstalledAppsCacheFile := TRStatePath("InstalledAppsCache_v2.json")
 
 ; ------------------------------------------------------------
-; 界面尺寸（V0.30 极简版）
+; 界面尺寸（极简快速搜索）
 ;   默认：窗口 = 输入框本身，无标题栏、无关闭按钮、无留白
 ;   展开：输入框 + 结果列表 + 底部状态行（两行高度，文字不会被截断）
 ; ------------------------------------------------------------
@@ -1181,7 +1180,7 @@ SaveInstalledAppsCache(apps) {
         jsonText := Json.Stringify(data, false)
 
         ; 原子写入：先写临时文件，再覆盖正式缓存
-        ; （V0.27 先 FileDelete 正式缓存再 FileMove，中途失败就丢缓存）
+        ; （先写临时文件再原子替换，避免中途失败把正式缓存删丢）
         tempFile := InstalledAppsCacheFile ".tmp"
         try FileDelete(tempFile)
         FileAppend(jsonText, tempFile, "UTF-8")

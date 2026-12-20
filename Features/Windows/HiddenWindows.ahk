@@ -1,14 +1,14 @@
 ; ============================================================
 ; Features/Windows/HiddenWindows.ahk — 窗口隐藏管理
 ;
-; V0.28 修正：
-;   1. "验证是否隐藏成功"原来用 WinExist 判断，但 DetectHiddenWindows 默认
-;      关闭，WinExist 对已隐藏窗口永远返回 0，这个校验形同虚设。
+; 关键实现要点：
+;   1. "验证是否隐藏成功"使用 IsWindowVisible 直接判定（DetectHiddenWindows 默认
+;      关闭时 WinExist 对已隐藏窗口永远返回 0，不能用来校验隐藏状态）。
 ;      改用 IsWindowVisible 直接判定。
-;   2. 图标模式的 Gui 对象保存在局部变量里，函数返回后没有引用，
-;      对象被回收后窗口可能直接消失。改为持有全局引用。
-;   3. OnExit 里再挂一个恢复窗口的处理器，与主清理流程重复；
-;      收敛到 ShutdownHiddenWindowManagerFeature 统一处理。
+;   2. 图标模式的 Gui 对象必须持有全局引用（保存在局部变量会被回收）。
+
+;   3. 恢复窗口的清理逻辑收敛到 ShutdownHiddenWindowManagerFeature，
+;      不在 OnExit 重复挂恢复处理器。
 ;   4. 同名窗口会互相覆盖列表项，改为自动加序号后缀。
 ;   5. 本文件里那份 CaptureScreenToFile / GetPngEncoderClsid 属于重复实现，
 ;      统一交给 Features/Screen/Capture.ahk 与 Core/GdiPlus.ahk。

@@ -1,20 +1,18 @@
 ; ============================================================
 ; Core/HelpAbout.ahk — 帮助（外部文档）与关于
 ;
-; V0.30：取消程序内置的「帮助」窗口。原来那套把帮助文字塞进
-;        只读 Edit 的做法，内容长了不好读、也不好检索/打印。
-;        现在改为打开随包的独立文档 docs\TRunner使用手册.html。
-;        「关于」仍保留窗口（信息量小，弹窗更顺手）。
+; 帮助内容采用随包分发的独立 HTML 文档 docs\TRunner使用手册.html，
+; 便于阅读、检索与打印；「关于」仍保留小窗口。
 ; ============================================================
 
 ; 帮助文档相对路径（随包分发，见 docs 目录）
 HelpDocumentRelPath := "docs\TRunner使用手册.html"
 
-; 打开帮助文档：HTML 优先，找不到再退回 Markdown / 文本说明
+; 打开帮助文档：优先 HTML 手册，找不到时退回 README.md
 ShowHelp(*) {
     global HelpDocumentRelPath
 
-    candidates := [HelpDocumentRelPath, "docs\TRunner使用手册.md", "README.md", "README_V0.29.txt"]
+    candidates := [HelpDocumentRelPath, "README.md"]
 
     for rel in candidates {
         path := A_ScriptDir "\" rel

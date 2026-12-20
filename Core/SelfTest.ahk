@@ -1,7 +1,7 @@
 ; ============================================================
 ; Core/SelfTest.ahk — 内置自检
 ;
-; 用法：TRunnerV0.29.ahk --selftest
+; 用法：TRunnerV0.31.ahk --selftest
 ; 结果写入 TRunner\selftest.log，同时输出到 stdout。
 ;
 ; 说明：这里只覆盖"纯函数"逻辑（解析、布局、命中判定、提醒触发时刻计算等），
@@ -49,7 +49,7 @@ class TRTest {
 }
 
 ; ------------------------------------------------------------
-; 渲染演示自检：TRunnerV0.29.ahk --demo
+; 渲染演示自检：TRunnerV0.31.ahk --demo
 ; 在屏幕中央强制弹出圆形菜单、点亮一个扇区、画出辅助线，
 ; 截图到 TRunner\Screens\demo.png 后退出。
 ; 用来快速确认四层分层窗口、GDI+ 绘制、图标与文字是否正常。
@@ -215,8 +215,8 @@ RunSelfTest() {
     TRTest.Eq("圆外取消", GetSectorNumAtPoint(0, -400), "")
 
     ; 取消半径（escapeRadius）语义：半径以内一律取消，以外才命中。
-    ; V0.27 把 escapeRadius 当成"圆外额外容差"，中心取消区被写死成 R//8，
-    ; 于是把取消半径调大反而没作用 —— 这 4 条用例专门锁死这个回归。
+    ; escapeRadius 语义：半径以内一律取消，以外才命中；中心小圆半径与它同步。
+    ; 这几条用例锁死该行为，防止取消半径再次失效。
     App_EscapeRadius := 40
     RecalculateMenuLayout()
     TRTest.Eq("取消半径内不命中(30px)", GetSectorNumAtPoint(0, -30), "")
@@ -273,7 +273,7 @@ RunSelfTest() {
     TRTest.Eq("热键校验 空串", IsValidHotkeyString(""), false)
     TRTest.Eq("热键显示 转换", HotkeySyntaxToDisplay("^!h"), "Ctrl+Alt+H")
 
-    ; ---------- 快速搜索 / 帮助文档（V0.30） ----------
+    ; ---------- 快速搜索 / 帮助文档 ----------
     ; 极简窗口：默认高度必须等于输入框高度（没有多余空白）
     TRTest.Eq("快速搜索 默认高度=输入框", IA_EDIT_H, 36)
     TRTest.Ok("快速搜索 状态行够两行", IA_STATUS_H >= 30)

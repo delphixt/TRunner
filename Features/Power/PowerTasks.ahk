@@ -95,7 +95,7 @@ CancelScheduledPowerTasks(*) {
         aborted := false
     }
 
-    ; 旧版残留状态一并清掉，Tooltip 不再显示"定时关机：xx"
+    ; 清理旧版遗留状态，Tooltip 不再显示独立的"定时关机：xx"
     ClearPowerRuntimeState()
 
     if aborted
@@ -104,7 +104,7 @@ CancelScheduledPowerTasks(*) {
         ShowAppNotify("电源任务", "当前没有系统待执行的关机/重启。`n（定时任务里的规则请在「定时任务」窗口停用）", "info", 4000)
 }
 
-; 兼容旧名
+; 兼容旧函数名
 CancelScheduledShutdown(*) {
     CancelScheduledPowerTasks()
 }

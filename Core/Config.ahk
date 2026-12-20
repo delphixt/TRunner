@@ -1,10 +1,10 @@
 ; ============================================================
-; Core/Config.ahk — 配置加载、Profile 匹配、扇区解析
+; Core/Config.ahk — 配置加载、场景方案（Profile）匹配、扇区解析
 ;
-; V0.28 修正：
-;   1. 帮助文档宣称支持 ahk_title，但 V0.27 代码里根本没有实现 → 已补上
-;   2. Profile 匹配每次都 WinGetPID + ProcessGetName → 增加 pid→进程名 缓存
-;   3. 外观新增 guideColor / guideAlpha / guideWidth 配置项
+; 当前实现要点：
+;   1. 场景方案匹配支持 ahk_title 等条件，不区分大小写的包含匹配
+;   2. 场景方案匹配缓存 pid→进程名，避免每次切窗重复查询
+;   3. 外观包含 guideColor / guideAlpha / guideWidth / countdownBgAlpha 等配置项
 ;   4. 配置项做范围钳制，避免 windowSize < outerRadius 之类的脏配置直接崩渲染
 ; ============================================================
 
@@ -91,10 +91,10 @@ LoadConfig(isReload := false) {
         return FailLoad("JSON 顶层必须是对象")
 
     ; --- 图标索引基准迁移（一次性，视觉不变）---
-    ; V0.27 把配置里的索引当 1 基用（ExtractIconEx 前先 -1），所以写 233
-    ; 实际取的是文件里第 233 个图标；V0.28 统一成 0 基（与 ExtractIconEx、
-    ; 资源查看器的序号一致）。为了"图标看起来一个都没变"，这里把旧值
-    ; 1..N 换算成 0..N-1 并写回配置，同时打上 iconIndexBase=0 标记。
+    ; 旧版把配置里的索引当作 1 基（ExtractIconEx 前先 -1），写 233 实际取到
+    ; 第 233 个图标；当前统一为 0 基（与 ExtractIconEx、资源查看器一致）。
+    ; 为了保持图标外观不变，这里把旧值 1..N 换算成 0..N-1 并写回配置，
+    ; 同时打上 iconIndexBase=0 标记。
     MigrateIconIndexBase(jsonObj)
 
     if jsonObj.Has("showMenuIcon")
@@ -313,7 +313,7 @@ MatchAhkHandle(hwnd, ahkHandles, winTitle := "") {
                 return true
 
         } else if RegExMatch(crit, "i)^ahk_title\s+(.+)$", &m) {
-            ; V0.27 帮助里写了支持，实际未实现；V0.28 补齐为不区分大小写的包含匹配
+            ; 窗口标题条件：不区分大小写的包含匹配
             target := Trim(m[1])
             title := (winTitle != "") ? winTitle : (WinGetTitle("ahk_id " hwnd))
             if (title != "" && InStr(title, target, false) > 0)
@@ -376,7 +376,7 @@ SwitchProfileByName(profileName, *) {
 }
 
 ; ------------------------------------------------------------
-; 图标索引基准迁移：1 基（V0.27）→ 0 基（V0.28，与 ExtractIconEx 一致）
+; 图标索引基准迁移：旧 1 基 → 当前 0 基（与 ExtractIconEx 一致）
 ; 只会执行一次：换算完成后在 Settings.json 写入 iconIndexBase: 0
 ; ------------------------------------------------------------
 MigrateIconIndexBase(jsonObj) {

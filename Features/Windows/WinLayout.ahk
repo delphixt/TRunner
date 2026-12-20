@@ -1,13 +1,8 @@
 ; ============================================================
 ; Features/Windows/WinLayout.ahk — 窗口布局
 ;
-; V0.27 的 WinMgrMedia.ahk 是一个混杂文件：窗口布局、截图、亮度、
-; 阻止熄屏、Profile 菜单全部塞在一起，并且：
-;   · TogglePreventSleep / BuildProfileMenu 与其它模块重复定义
-;   · SetPowerProtection 与 PowerManager.SetEnabled 重复
-;   · BrightnessUp 调用了 GetMonitorBrightness 却丢弃结果，只为弹提示
-; V0.28 按职责拆分：本文件只管窗口布局，截图去 Features/Screen/Capture.ahk，
-; 电源去 Core/PowerManager.ahk，Profile 菜单去 Tray/TrayMenu.ahk。
+; 职责划分：本文件只管窗口布局；截图在 Features/Screen/Capture.ahk，
+; 阻止熄屏/电源在 Core/PowerManager.ahk，场景方案菜单在 Tray/TrayMenu.ahk。
 ; ============================================================
 
 ; 窗口单例辅助：若窗口仍存在则激活并返回该 Gui，否则返回 ""

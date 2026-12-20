@@ -1,11 +1,8 @@
 ; ============================================================
 ; Tray/TrayMenu.ahk — 托盘菜单、启动流程、退出
 ;
-; 本文件按 V0.27 的托盘结构原样恢复（菜单顺序、文案、图标、子菜单），
-; 仅在此基础上做三处用户要求的变化：
-;   1. 新增「定时提示…」（放在「配置设置」下方）
-;   2. 新增「扇区速览」项，并设为托盘默认项 —— 双击托盘图标即弹出扇区菜单
-;   3. 托盘图标 Tooltip 恢复 V0.27 的多行状态文本
+; 托盘菜单包含：扇区速览（默认项，Win+Shift+A）、系统功能、场景方案、
+; 定时任务、关机/锁屏、帮助/关于/退出；Tooltip 汇总版本、状态与已开启功能。
 ; ============================================================
 
 BuildTrayMenu() {
@@ -69,14 +66,14 @@ BuildTrayMenu() {
     mShutDown.Add("阻止熄屏/睡眠", TogglePreventSleep)
     try mShutDown.SetIcon("阻止熄屏/睡眠", "shell32.dll", 43)
     mShutDown.Add()
-    ; V0.31：定时关机 / 重启 / 锁屏 全部并入「定时任务」，这里只保留
+    ; 定时关机 / 重启 / 锁屏 全部并入「定时任务」，这里只保留
     ; 「立即执行」与「取消系统待执行」；要定时就去定时任务里建一条。
     mShutDown.Add("取消系统关机/重启", CancelScheduledPowerTasks)
     try mShutDown.SetIcon("取消系统关机/重启", "shell32.dll", 132)
     m.Add("关机", mShutDown)
     try m.SetIcon("关机", "shell32.dll", 113)
 
-    ; ---- 定时任务（V0.31：定时提示 + 定时关机/重启/锁屏 + 定时开关程序）----
+    ; ---- 定时任务（提示 / 关机 / 重启 / 锁屏 / 打开程序 / 关闭进程）----
     m.Add("定时任务…", (*) => ShowTimedAlertManager())
     try m.SetIcon("定时任务…", "shell32.dll", 266)
 
@@ -138,7 +135,7 @@ RefreshProfileMenu() {
         try ProfileMenu.Disable("（未配置 profiles，仅默认扇区）")
     }
 
-    ; 图形化管理入口（V0.29.1）：编辑场景方案的名称 / 匹配条件 / 扇区
+    ; 图形化管理入口：编辑场景方案的名称 / 匹配条件 / 扇区
     ProfileMenu.Add()
     ProfileMenu.Add("管理场景方案…", (*) => OpenProfileManagerFromTray())
 }
@@ -152,7 +149,7 @@ BuildProfileMenu() {
 }
 
 ; ------------------------------------------------------------
-; 托盘勾选状态 + 托盘图标 Tooltip（V0.27 多行格式）
+; 托盘勾选状态 + 多行 Tooltip
 ; ------------------------------------------------------------
 UpdateTrayStatus() {
     global MouseMonitorPaused, PreventSleep, PowerMenu, CurrentProfile
@@ -278,15 +275,15 @@ SaveRuntimeOption(key, value) {
 }
 
 ; ============================================================
-; 开机启动（启动文件夹快捷方式，沿用 V0.27 方案）
+; 开机启动（启动文件夹快捷方式）
 ; ============================================================
 GetStartupShortcutPath() {
     return A_Startup "\TRunner.lnk"
 }
 
-; V0.26 及更早版本把「开机启动」写在 HKCU\...\Run 的 TRunner 值里（直接指向旧版 .ahk）。
-; 旧值不会随版本升级自动清掉，开机时会和 V0.31 的启动文件夹快捷方式同时触发/抢占热键，
-; 也可能指向已不使用的旧目录，属于遗留脏数据。每次切换开机启动时顺手清掉。
+; 历史版本曾把「开机启动」写在 HKCU\...\Run 的 TRunner 值里（直接指向旧版 .ahk）。
+; 旧值不会随版本升级自动清掉，可能与启动文件夹快捷方式同时触发/抢占热键，
+; 也可能指向已不使用的旧目录。每次切换开机启动时顺手清理。
 RemoveLegacyRunStartup() {
     try RegDelete("HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "TRunner")
 }
@@ -330,7 +327,7 @@ ToggleStartup(*) {
     workDir := A_ScriptDir
     ahkExe := A_AhkPath
 
-    ; 清掉旧版遗留的 HKCU Run 启动项，避免与新快捷方式并存
+    ; 清理历史遗留的 HKCU Run 启动项，避免与新快捷方式并存
     RemoveLegacyRunStartup()
 
     if IsStartupEnabled() {
@@ -346,10 +343,9 @@ ToggleStartup(*) {
         ReportStartupStatus("开机启动", "已取消开机启动。`n已删除启动文件夹快捷方式。", "ok")
     } else {
         try {
-            ; V0.31.2：快捷方式直接用 AutoHotkey64.exe 打开本脚本，不再经由 .ahk 文件关联 +
-            ; AutoHotkeyUX Launcher 中转。开机登录早期 Shell 关联链可能未就绪/启动器静默退出，
-            ; 导致启动文件夹里的 .ahk 快捷方式不生效；直接指向解释器最稳。
-            ; 图标仍取脚本自身，快捷方式在启动文件夹里显示为 TRunner + 脚本图标。
+            ; 快捷方式直接用 AutoHotkey64.exe 加载本脚本，不依赖 .ahk 文件关联 +
+            ; AutoHotkeyUX Launcher 中转。开机登录早期 Shell 关联链可能未就绪或启动器静默退出，
+            ; 直接指向解释器并传入脚本路径最稳。图标取脚本自身，显示为 TRunner + 脚本图标。
             FileCreateShortcut(ahkExe, lns, workDir, '"' scriptPath '"', AppName " " AppVersion, scriptPath, 0, 1)
         } catch as e {
             ReportStartupStatus("开机启动", "设置失败：" e.Message, "error")
@@ -406,7 +402,7 @@ StartTRunner() {
     OnExit(CleanupMainResources)
     RegisterRuntimeTimer()
 
-    ; 定时提示：只有存在启用项时才会注册定时器
+    ; 定时任务：只有存在启用项时才会注册定时器
     InitializeTimedAlertFeature()
     AlertRebuild()
     AlertReschedule()

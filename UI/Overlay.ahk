@@ -2,10 +2,10 @@
 ; UI/Overlay.ahk — 应用内通知条
 ;
 ; 为什么不用系统 Toast：本机常见 ToastEnabled=0，TrayTip 完全不可见。
-; V0.28 改进：
-;   1. 通知窗口只创建一次并复用（V0.27 每次通知都新建 + Destroy）
-;   2. 去掉多余的 ToolTip 兜底（会覆盖用户/其它程序的 ToolTip，且更吵）
-;   3. 支持 success / error / alert 三种配色，alert 用于定时提示
+; 实现要点：
+;   1. 通知窗口只创建一次并复用，避免频繁新建/销毁窗口
+;   2. 不使用 ToolTip 兜底，避免覆盖用户或其它程序的 ToolTip
+;   3. 支持 success / error / alert 三种配色，alert 用于定时任务提示
 ; ============================================================
 
 ToastTitleCtl := ""
@@ -204,7 +204,7 @@ ShowAlertNotification(text, beep := true) {
 ; ------------------------------------------------------------
 ; 强提示：中央大卡片，常驻直到点「知道了」；期间每 20 秒重响一次
 ; （最多 repeatTimes 次），5 分钟后自动关闭，避免一直挡屏幕。
-; 用于「定时提示」在强提示开关打开时取代右下角小通知条。
+; 用于「定时任务」在强提示开关打开时取代右下角小通知条。
 ; 注意：不能套 Toast 的样式（那里有 WS_EX_TRANSPARENT，按钮点不到）。
 ; ------------------------------------------------------------
 StrongAlertMaxRepeat := 3
@@ -350,7 +350,7 @@ HideInlineToast(*) {
     InlineToastGui := ""
 }
 
-; 轻量鼠标旁提示（替代 V0.27 里到处散落的 ToolTip + SetTimer 组合）
+; 轻量鼠标旁提示（统一替代散落的 ToolTip + SetTimer 组合）
 QuickTip(text, ms := 1800) {
     if (Trim(String(text)) = "")
         return

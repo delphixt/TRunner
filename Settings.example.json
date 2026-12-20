@@ -3,7 +3,7 @@
     "function": "ToggleWindowAlwaysOnTop",
     "icon": "imageres.dll:233",
     "items": [],
-    "name": "切换窗口置顶",
+    "name": "切换置顶",
     "sub": {},
     "target": "",
     "type": "function"
@@ -12,14 +12,14 @@
     "function": "HideWindowUnderMouse",
     "icon": "imageres.dll:225",
     "items": [],
-    "name": "隐藏当前窗口",
+    "name": "隐藏窗口",
     "sub": {},
     "target": "",
     "type": "function"
   },
   "3": {
     "function": "ShowInstalledApps",
-    "icon": "shell32.dll:13",
+    "icon": "imageres.dll:248",
     "items": [],
     "name": "程序列表",
     "sub": {},
@@ -27,35 +27,35 @@
     "type": "function"
   },
   "4": {
-    "function": "ShowTrayMenu",
-    "icon": "shell32.dll:195",
+    "function": "ShowClipboardHistory",
+    "icon": "shell32.dll:316",
     "items": [],
-    "name": "托盘菜单",
+    "name": "剪贴板",
     "sub": {},
     "target": "",
     "type": "function"
   },
   "5": {
-    "function": "",
-    "icon": "shell32.dll:152",
+    "function": "ShowHiddenWindowManager",
+    "icon": "imageres.dll:250",
     "items": [],
-    "name": "记事本",
+    "name": "隐藏管理",
     "sub": {},
-    "target": "notepad.exe",
-    "type": "run"
+    "target": "",
+    "type": "function"
   },
   "6": {
-    "function": "",
-    "icon": "shell32.dll:220",
+    "function": "ShowConfigEditor",
+    "icon": "imageres.dll:242",
     "items": [],
-    "name": "计算器",
+    "name": "配置设置",
     "sub": {},
-    "target": "calc.exe",
-    "type": "run"
+    "target": "",
+    "type": "function"
   },
   "7": {
     "function": "",
-    "icon": "shell32.dll:13",
+    "icon": "shell32.dll:220",
     "items": [
       {
         "cmd": "https://cn.bing.com/",
@@ -66,6 +66,11 @@
         "cmd": "https://www.baidu.com/",
         "icon": "shell32.dll:13",
         "text": "百度"
+      },
+      {
+        "cmd": "https://github.com/",
+        "icon": "shell32.dll:13",
+        "text": "GitHub"
       }
     ],
     "name": "常用网站",
@@ -75,23 +80,69 @@
   },
   "8": {
     "function": "",
-    "icon": "shell32.dll:195",
+    "icon": "shell32.dll:316",
     "items": [
       {
         "cmd": "SnippingTool.exe",
-        "icon": "shell32.dll:195",
+        "icon": "shell32.dll:316",
         "text": "截图工具"
       },
       {
         "cmd": "mspaint.exe",
-        "icon": "shell32.dll:195",
+        "icon": "shell32.dll:4",
         "text": "画图"
+      },
+      {
+        "cmd": "notepad.exe",
+        "icon": "shell32.dll:152",
+        "text": "记事本"
+      },
+      {
+        "cmd": "calc.exe",
+        "icon": "shell32.dll:220",
+        "text": "计算器"
       }
     ],
     "name": "实用工具",
     "sub": {},
     "target": "",
     "type": "menu"
+  },
+  "9": {
+    "function": "",
+    "icon": "shell32.dll:316",
+    "items": [],
+    "name": "截图工具",
+    "sub": {},
+    "target": "SnippingTool.exe",
+    "type": "run"
+  },
+  "10": {
+    "function": "",
+    "icon": "shell32.dll:152",
+    "items": [],
+    "name": "记事本",
+    "sub": {},
+    "target": "notepad.exe",
+    "type": "run"
+  },
+  "11": {
+    "function": "",
+    "icon": "shell32.dll:220",
+    "items": [],
+    "name": "计算器",
+    "sub": {},
+    "target": "calc.exe",
+    "type": "run"
+  },
+  "12": {
+    "function": "ShowTimedAlertManager",
+    "icon": "imageres.dll:18",
+    "items": [],
+    "name": "定时任务",
+    "sub": {},
+    "target": "",
+    "type": "function"
   },
   "appearance": {
     "background": "comfortable",
