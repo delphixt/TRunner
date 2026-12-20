@@ -144,6 +144,42 @@
     "target": "",
     "type": "function"
   },
+  "13": {
+    "function": "",
+    "icon": "shell32.dll:3",
+    "items": [],
+    "name": "资源管理器",
+    "sub": {},
+    "target": "explorer.exe",
+    "type": "run"
+  },
+  "14": {
+    "function": "",
+    "icon": "shell32.dll:271",
+    "items": [],
+    "name": "命令提示符",
+    "sub": {},
+    "target": "cmd.exe",
+    "type": "run"
+  },
+  "15": {
+    "function": "",
+    "icon": "shell32.dll:220",
+    "items": [],
+    "name": "任务管理器",
+    "sub": {},
+    "target": "taskmgr.exe",
+    "type": "run"
+  },
+  "16": {
+    "function": "",
+    "icon": "shell32.dll:21",
+    "items": [],
+    "name": "控制面板",
+    "sub": {},
+    "target": "control.exe",
+    "type": "run"
+  },
   "appearance": {
     "background": "comfortable",
     "backgroundAlpha": 200,
