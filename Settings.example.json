@@ -1,0 +1,113 @@
+{
+  "1": {
+    "function": "ToggleWindowAlwaysOnTop",
+    "icon": "imageres.dll:233",
+    "items": [],
+    "name": "切换窗口置顶",
+    "sub": {},
+    "target": "",
+    "type": "function"
+  },
+  "2": {
+    "function": "HideWindowUnderMouse",
+    "icon": "imageres.dll:225",
+    "items": [],
+    "name": "隐藏当前窗口",
+    "sub": {},
+    "target": "",
+    "type": "function"
+  },
+  "3": {
+    "function": "ShowInstalledApps",
+    "icon": "shell32.dll:13",
+    "items": [],
+    "name": "程序列表",
+    "sub": {},
+    "target": "",
+    "type": "function"
+  },
+  "4": {
+    "function": "ShowTrayMenu",
+    "icon": "shell32.dll:195",
+    "items": [],
+    "name": "托盘菜单",
+    "sub": {},
+    "target": "",
+    "type": "function"
+  },
+  "5": {
+    "function": "",
+    "icon": "shell32.dll:152",
+    "items": [],
+    "name": "记事本",
+    "sub": {},
+    "target": "notepad.exe",
+    "type": "run"
+  },
+  "6": {
+    "function": "",
+    "icon": "shell32.dll:220",
+    "items": [],
+    "name": "计算器",
+    "sub": {},
+    "target": "calc.exe",
+    "type": "run"
+  },
+  "7": {
+    "function": "",
+    "icon": "shell32.dll:13",
+    "items": [
+      {
+        "cmd": "https://cn.bing.com/",
+        "icon": "shell32.dll:13",
+        "text": "Bing"
+      },
+      {
+        "cmd": "https://www.baidu.com/",
+        "icon": "shell32.dll:13",
+        "text": "百度"
+      }
+    ],
+    "name": "常用网站",
+    "sub": {},
+    "target": "",
+    "type": "menu"
+  },
+  "8": {
+    "function": "",
+    "icon": "shell32.dll:195",
+    "items": [
+      {
+        "cmd": "SnippingTool.exe",
+        "icon": "shell32.dll:195",
+        "text": "截图工具"
+      },
+      {
+        "cmd": "mspaint.exe",
+        "icon": "shell32.dll:195",
+        "text": "画图"
+      }
+    ],
+    "name": "实用工具",
+    "sub": {},
+    "target": "",
+    "type": "menu"
+  },
+  "appearance": {
+    "background": "comfortable",
+    "backgroundAlpha": 200,
+    "bgColor": "F0F0F0",
+    "escapeRadius": 40,
+    "fontSize": 12,
+    "fontWeight": 700,
+    "outerRadius": 250,
+    "penColor": "FFFFFF",
+    "penWidth": 2,
+    "textColor": "4A4A4A",
+    "windowSize": 500
+  },
+  "hiddenWindowHotkey": "^!h",
+  "iconIndexBase": 0,
+  "showMenuIcon": 1,
+  "showSectorIcon": 1
+}

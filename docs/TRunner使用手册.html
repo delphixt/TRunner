@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRunner 0.31 使用手册</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1f2328; --muted:#5b6570;
+    --line:#e3e6ea; --accent:#2f6fed; --accent-soft:#eaf0ff;
+    --warn:#b45309; --warn-bg:#fff7e6; --ok:#0f766e; --ok-bg:#e8f7f4;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.75 "Microsoft YaHei UI","Microsoft YaHei",-apple-system,"Segoe UI",sans-serif;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 20px 80px;display:grid;grid-template-columns:260px 1fr;gap:32px}
+  nav{
+    position:sticky;top:24px;align-self:start;max-height:calc(100vh - 48px);overflow:auto;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px;
+    font-size:14px;
+  }
+  nav h2{font-size:14px;letter-spacing:.08em;color:var(--muted);margin:0 0 10px;font-weight:600}
+  nav a{display:block;color:var(--ink);text-decoration:none;padding:5px 8px;border-radius:8px;margin:1px 0}
+  nav a:hover{background:var(--accent-soft);color:var(--accent)}
+  nav .sub{padding-left:20px;font-size:13px;color:var(--muted)}
+  header.hero{
+    grid-column:1 / -1;background:linear-gradient(135deg,#1f2b45,#2f6fed 70%);
+    color:#fff;border-radius:18px;padding:34px 36px;margin-bottom:8px;
+  }
+  header.hero h1{margin:0 0 8px;font-size:32px;letter-spacing:.02em}
+  header.hero p{margin:4px 0;color:#dbe6ff}
+  header.hero .meta{margin-top:14px;font-size:13px;color:#c8d7ff}
+  main{min-width:0}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;margin-bottom:22px}
+  section h2{margin:0 0 14px;font-size:23px;border-left:5px solid var(--accent);padding-left:12px}
+  section h3{margin:24px 0 8px;font-size:18px}
+  section h4{margin:18px 0 6px;font-size:16px;color:#333a42}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0 8px 22px;padding:0}
+  li{margin:4px 0}
+  code,kbd{
+    font-family:"Cascadia Mono",Consolas,"Microsoft YaHei",monospace;font-size:.92em;
+    background:#f1f3f6;border:1px solid #e1e5ea;border-radius:5px;padding:1px 5px;
+  }
+  kbd{background:#fff;box-shadow:0 1px 0 #cfd6de;border-color:#ccd3db;font-family:inherit;font-size:.88em;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f3f5f8;font-weight:600}
+  tbody tr:nth-child(even){background:#fafbfc}
+  .note,.warn,.tip{border-radius:10px;padding:12px 14px;margin:14px 0;font-size:14.5px}
+  .note{background:var(--accent-soft);border:1px solid #cfdcff}
+  .warn{background:var(--warn-bg);border:1px solid #f3d9a4;color:#6b4208}
+  .tip{background:var(--ok-bg);border:1px solid #b9e5dd;color:#0b4f47}
+  .badge{display:inline-block;background:var(--accent);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;margin-left:6px;vertical-align:2px}
+  .badge.new{background:#0f766e}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .kbd-line{line-height:2.3}
+  footer{grid-column:1 / -1;color:var(--muted);font-size:13px;text-align:center;padding-top:16px}
+  a{color:var(--accent)}
+  @media (max-width:900px){
+    .wrap{grid-template-columns:1fr;padding:18px 12px 60px}
+    nav{position:static;max-height:none;order:2}
+    header.hero{padding:24px 20px}
+    section{padding:20px 16px}
+    .grid2{grid-template-columns:1fr}
+  }
+  @media print{
+    body{background:#fff}
+    nav{display:none}
+    .wrap{display:block;max-width:none;padding:0}
+    section{break-inside:avoid;border:none;padding:0 0 10px;margin-bottom:16px}
+    header.hero{background:#fff;color:#000;border:1px solid #ccc}
+    header.hero p,header.hero .meta{color:#333}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>TRunner 使用手册</h1>
+  <p>右键一拖，圆形直达 —— 基于 AutoHotkey v2 的圆形快捷菜单与效率工具箱。</p>
+  <p>本手册对应 <strong>V0.31.0</strong>（2026-12-15）。随包放在 <code>docs\TRunner使用手册.html</code>，托盘菜单「帮助」直接打开本文件。</p>
+  <div class="meta">作者：寻月　·　运行环境：Windows + AutoHotkey v2.0（64 位优先）　·　绿色便携，不写注册表</div>
+</header>
+
+<nav>
+  <h2>目录</h2>
+  <a href="#s1">1. 快速开始</a>
+  <a href="#s2">2. 热键总表</a>
+  <a href="#s3">3. 圆形菜单</a>
+  <a href="#s4">4. 扇区速览菜单</a>
+  <a href="#s5">5. 程序快速搜索 <span class="badge new">新版</span></a>
+  <a href="#s6">6. 扇区：类型 / 图标 / 编号</a>
+  <a href="#s7">7. 配置编辑器</a>
+  <a href="#s8">8. 场景方案</a>
+  <a href="#s9">9. 定时任务 <span class="badge new">V0.31</span></a>
+  <a href="#s10">10. 窗口管理</a>
+  <a href="#s11">11. 电源与系统工具</a>
+  <a href="#s12">12. 外观配置参考</a>
+  <a href="#s13">13. 资源占用</a>
+  <a href="#s14">14. 常见问题</a>
+  <a href="#s15">15. 故障排查</a>
+  <a href="#s16">16. 版本变更</a>
+  <a href="#s17">17. 目录与许可</a>
+</nav>
+
+<main>
+
+<section id="s1">
+  <h2>1. 快速开始</h2>
+  <h3>1.1 运行</h3>
+  <ol>
+    <li>双击 <code>TRunnerV0.31.ahk</code>（系统需已安装 AutoHotkey v2.0；绿色版直接用同目录的 <code>AutoHotkey64.exe</code> 打开脚本）。</li>
+    <li>启动后托盘出现图标，右键拖动即可呼出圆形菜单。</li>
+    <li>首次运行会在脚本目录自动建立 <code>TRunner\</code> 数据目录（缓存、备份、截图、日志都在这里）。</li>
+  </ol>
+  <div class="tip">建议先跑一次「托盘 → 配置设置」，把常用扇区配好；配置保存后立即生效，不用重启。</div>
+
+  <h3>1.2 三种入口</h3>
+  <table>
+    <thead><tr><th>入口</th><th>触发方式</th><th>适合场景</th></tr></thead>
+    <tbody>
+      <tr><td>圆形菜单</td><td>按住<strong>右键拖动</strong>，或 <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>空格</kbd></td><td>鼠标流，方向记忆快，一次拖到目标扇区</td></tr>
+      <tr><td>扇区速览菜单</td><td><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>；或<strong>双击托盘图标</strong></td><td>想看清每个扇区的名字，或用键盘选</td></tr>
+      <tr><td>程序快速搜索</td><td><kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>空格</kbd></td><td>按名字 / 拼音首字母找程序，回车即开</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.3 开机启动</h3>
+  <p>托盘菜单 →「开机启动」勾选即可（写入当前用户的启动项 <code>TRunner.lnk</code>，不需要管理员权限）。Tooltip 会显示「开机启动：已启用」。</p>
+  <ul>
+    <li>V0.31.2 起，快捷方式<strong>由 <code>AutoHotkey64.exe</code> 直接加载脚本</strong>（参数为 <code>"TRunnerV0.31.ahk"</code>，工作目录为脚本目录，图标与说明仍取脚本自身），不再依赖 <code>.ahk</code> 文件关联与 AutoHotkeyUX 启动器中转，避免开机登录早期关联链未就绪导致静默不启动。</li>
+    <li>启用/取消「开机启动」时会自动清理旧版（V0.26 等）遗留在注册表 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> 的 <code>TRunner</code> 启动项，避免新旧版本并存。</li>
+    <li>启动时会在 <code>TRunner\startup.log</code> 追加一行时间、进程号与解释器路径；下次开机后打开它即可确认 TRunner 是否被系统拉起。</li>
+    <li>取消勾选会删除该快捷方式；从旧版本升级的用户，请取消再重新勾选一次「开机启动」，让快捷方式重建为新格式。</li>
+  </ul>
+</section>
+
+<section id="s2">
+  <h2>2. 热键总表</h2>
+  <table>
+    <thead><tr><th style="width:230px">热键</th><th>作用</th><th style="width:150px">可否修改</th></tr></thead>
+    <tbody>
+      <tr><td><strong>右键拖动</strong></td><td>弹出圆形菜单，拖到扇区松手执行</td><td>否</td></tr>
+      <tr><td><kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>空格</kbd></td><td>在鼠标位置弹出圆形菜单（不用拖动）</td><td>否（改脚本）</td></tr>
+      <tr><td><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td><strong>扇区速览菜单</strong>（V0.30 由 Win+Alt+T 改来）</td><td>否（改脚本）</td></tr>
+      <tr><td><strong>双击托盘图标</strong></td><td>扇区速览菜单（托盘默认项）</td><td>否</td></tr>
+      <tr><td><kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>空格</kbd></td><td><strong>程序快速搜索</strong>（V0.30 由 Win+Space 改来）</td><td>否（改脚本）</td></tr>
+      <tr><td><kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>F5</kbd></td><td>强制刷新视觉层与鼠标状态（菜单显示异常时用）</td><td>否（改脚本）</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd></td><td>隐藏鼠标下的窗口（V0.29.2 起）</td><td><strong>可改</strong>：窗口隐藏管理窗口底部</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>取消圆形菜单 / 关闭速览菜单 / 关闭快速搜索 / 关闭通知条</td><td>否</td></tr>
+      <tr><td>菜单打开时 <kbd>左键</kbd></td><td>立即执行当前高亮扇区</td><td>否</td></tr>
+    </tbody>
+  </table>
+
+  <div class="warn">
+    <strong>V0.30 热键变更：</strong>扇区速览菜单 <code>Win+Alt+T</code> → <code>Win+Shift+A</code>；程序快速搜索 <code>Win+Space</code> → <code>Win+Ctrl+Space</code>；<strong>不再使用</strong> <code>Win+T</code> 与 <code>Win+Space</code>（后者常被输入法的全/半角切换占用）。
+  </div>
+
+  <h3>2.1 需要改静态热键时</h3>
+  <p>静态热键写在 <code>UI\Input.ahk</code> 顶部（约第 104–107 行），改完在托盘「重载脚本」即可：</p>
+  <pre><code>#^Space:: ShowInstalledApps()      ; 程序快速搜索
+#!Space:: OpenCircleMenuFromHotkey() ; 圆形菜单
+#+a::     ShowSectorMenu()          ; 扇区速览
+#!F5::    ForceRefreshTRunner()     ; 刷新 UI</code></pre>
+  <p>注意 <code>#</code>=Win、<code>!</code>=Alt、<code>^</code>=Ctrl、<code>+</code>=Shift。</p>
+</section>
+
+<section id="s3">
+  <h2>3. 圆形菜单</h2>
+  <h3>3.1 基本操作</h3>
+  <ul>
+    <li>在任意窗口按住<strong>右键</strong>并移动超过 5 像素 → 菜单以按下点（圆心）为中心出现，半径默认 250。</li>
+    <li>拖动方向决定高亮扇区；松开<strong>左键或右键</strong>执行高亮扇区。</li>
+    <li>取消：拖回<strong>圆心小圆</strong>内松开、按 <kbd>Esc</kbd>、或拖到圆环外。</li>
+    <li>普通单击（未超过 5 像素）不拦截，仍然是系统右键菜单。</li>
+  </ul>
+
+  <h3>3.2 取消区与圆心小圆</h3>
+  <p>圆心小圆的半径就是全局设置里的「<strong>取消半径(圆心区域)</strong>」（默认 40，可设 10–300）。小圆以内松开一律取消，不执行任何扇区；小圆会随该值变大变小，上限收在外径的 55%，避免把内环挤扁。</p>
+
+  <h3>3.3 扇区编号与环</h3>
+  <table>
+    <thead><tr><th>扇区总数</th><th>环数</th><th>分配</th></tr></thead>
+    <tbody>
+      <tr><td>1–8</td><td>单环</td><td>全部在内环</td></tr>
+      <tr><td>9–16</td><td>双环</td><td>先填满内环，其余进外环</td></tr>
+      <tr><td>17 及以上</td><td>三环</td><td>内 → 中 → 外</td></tr>
+    </tbody>
+  </table>
+  <p>每环扇区数由该环分到的扇区数量自动计算，不要求每环数量相同。</p>
+
+  <h3>3.4 文字与图标排版</h3>
+  <ul>
+    <li>字号统一取全局设置的 <code>fontSize</code>，同一圈不会忽大忽小。</li>
+    <li>放不下时先<strong>按字数均分折行</strong>（不留孤字），两行仍超宽才逐级缩字号（下限 9 号）。</li>
+    <li>文字矩形的<strong>四个角</strong>都会校验在圆内，所以不会出现上半截/下半截被圆边切掉。</li>
+    <li>图标与文字作为一组在环内居中；空间不足时图标按 22→18→…→10 逐级收缩，实在放不下才让位给文字。</li>
+    <li><strong>图标大小三档</strong>（V0.31）：全局设置 →「扇区图标大小」选小 / 中 / 大，对应图标边长上限 16 / 22 / 28 像素。上限只是天花板，实际尺寸仍取"环宽 × 该扇区剩余径向空间"里更小的那个，所以调大不会顶出扇区、也不会压住文字；文字多、需要折行的扇区会自动用更小的图标。</li>
+    <li>圆环画面与扇区速览菜单使用同一套图标索引，显示一致；速览菜单是系统菜单，图标由 Windows 绘制，不受「图标大小」档位影响。</li>
+  </ul>
+
+  <h3>3.5 拖动辅助</h3>
+  <p>拖动时有一条淡色辅助线从圆心指向光标，圆心处有辅助点，便于判断当前方向；这些颜色与粗细都能在「全局配置」里调。</p>
+</section>
+
+<section id="s4">
+  <h2>4. 扇区速览菜单</h2>
+  <p><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> 或双击托盘图标，会在鼠标处弹出一个<strong>普通菜单</strong>，按扇区编号顺序列出全部扇区与图标；点某项即执行。menu 类型扇区会展开为子菜单。</p>
+  <ul>
+    <li>适合"记不住第几号扇区是什么"时快速确认。</li>
+    <li>托盘图标 Tooltip 会显示当前场景方案；不同方案下这里列出的扇区也不同。</li>
+  </ul>
+</section>
+
+<section id="s5">
+  <h2>5. 程序快速搜索 <span class="badge new">V0.30 精简</span></h2>
+  <h3>5.1 界面</h3>
+  <ul>
+    <li><strong>默认只有一个输入框</strong>：没有标题栏、没有关闭按钮、四周没有空白窗体。</li>
+    <li>关闭方式：按 <kbd>Esc</kbd>，或鼠标点到别的地方（<strong>失去焦点自动关闭</strong>）。</li>
+    <li>开始输入后才展开结果列表；底部一行状态说明（程序总数、结果数、操作提示）占用固定两行高度，长文案不会像旧版那样被截断。</li>
+    <li>清空输入框，窗口立刻缩回"只有一个输入框"的状态。</li>
+  </ul>
+
+  <h3>5.2 搜索规则</h3>
+  <ul>
+    <li>支持<strong>中文名称</strong>、<strong>拼音首字母</strong>（如 <code>wx</code> → 微信）、<strong>英文名</strong>与<strong>目标路径</strong>片段。</li>
+    <li>输入即筛（约 60ms 防抖），连续输入不会反复重建列表。</li>
+    <li><kbd>↑</kbd> <kbd>↓</kbd> 选择，<kbd>Enter</kbd> 启动，<kbd>双击</kbd> 启动，<kbd>F5</kbd> 重新扫描开始菜单。</li>
+    <li>图标分批加载（每批 20 个），窗口先出来、不卡顿。</li>
+  </ul>
+
+  <h3>5.3 数据与缓存</h3>
+  <p>程序列表来自开始菜单扫描，缓存写在 <code>TRunner\InstalledAppsCache_v2.json</code>。缓存只存程序信息，不存图标句柄（系统图标句柄不能跨进程持久化）。</p>
+  <div class="note">升级后如果发现少了某个程序，按 <kbd>F5</kbd> 重新扫描一次即可。</div>
+</section>
+
+<section id="s6">
+  <h2>6. 扇区：类型 / 图标 / 编号</h2>
+  <h3>6.1 三种类型</h3>
+  <table>
+    <thead><tr><th>类型</th><th>作用</th><th>关键字段</th></tr></thead>
+    <tbody>
+      <tr><td><code>run</code></td><td>运行程序 / 打开文件 / 打开网址</td><td><code>target</code></td></tr>
+      <tr><td><code>menu</code></td><td>弹出子菜单</td><td><code>items</code>、<code>sub</code></td></tr>
+      <tr><td><code>function</code></td><td>调用程序内置函数</td><td><code>function</code></td></tr>
+    </tbody>
+  </table>
+  <p><code>target</code> 支持环境变量（如 <code>%SystemRoot%\System32\calc.exe</code>）与网址；含空格的路径不用加引号，程序会自动识别。</p>
+
+  <h3>6.2 菜单项写法（menu 类型）</h3>
+  <ul>
+    <li>程序路径 / 网址 / <code>---</code>（分隔线）</li>
+    <li><code>function:函数名</code> —— 调用内置函数</li>
+    <li><code>&gt;子菜单名</code> —— 引用 <code>sub</code> 里定义的同名子菜单</li>
+  </ul>
+
+  <h3>6.3 图标写法</h3>
+  <table>
+    <thead><tr><th>写法</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td><code>shell32.dll:5</code></td><td>系统目录 DLL 的第 6 个图标（索引从 0 开始）</td></tr>
+      <tr><td><code>imageres.dll,3</code></td><td>逗号等价写法</td></tr>
+      <tr><td><code>icons\a.ico</code></td><td>脚本相对路径（多余反斜杠会自动纠正）</td></tr>
+      <tr><td><code>D:\App\x.exe:0</code></td><td>绝对路径 + 索引</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <strong>关于"索引差 1"：</strong>Windows 取图标（<code>ExtractIconEx</code>）是 0 基，而菜单 API（<code>Menu.SetIcon</code>）是 1 基。V0.27 为了让"填 1 就取第 1 个"在内部做了 −1 换算；V0.28 起配置统一使用 <strong>0 基</strong>（与资源查看器一致），换算挪到菜单层。所以同一个图标在配置里显示的数字比 V0.27 小 1，画面完全一样；旧配置首次启动会自动换算并备份。
+  </div>
+  <p>留空则不显示图标；托盘里可一键关闭所有扇区图标（配置设置 → 全局设置）。</p>
+</section>
+
+<section id="s7">
+  <h2>7. 配置编辑器</h2>
+  <p>托盘 →「配置设置」。主窗口是扇区列表（编号 / 名称 / 类型 / 目标或函数 / 图标），底部按钮：新增、编辑、编辑菜单项、删除、上移、下移、<strong>置顶</strong>、<strong>置底</strong>、保存配置、<strong>场景方案</strong>、<strong>全局设置</strong>、关闭。</p>
+  <ul>
+    <li>双击行直接编辑；扇区编辑对话框含编号、名称、类型、目标、函数下拉（显示中文名）、图标文件与索引，填 EXE 后会自动带出图标。</li>
+    <li><strong>置顶 / 置底</strong>：把当前扇区移到第 1 号 / 最后，其余自动顺延；菜单项编辑同样支持。</li>
+    <li>数字类输入框只接受数字；时间段、时刻列表会实时剔掉非法字符，保存时逐项校验并指出问题项。</li>
+    <li>颜色项是「只读 HEX + 选 + 色块」：点「选」打开系统取色面板，选中什么色，HEX 与色块就显示什么色。</li>
+    <li>校验提示用<strong>窗口内轻提示</strong>（几秒自动消失），不会出现"弹窗跑到窗口后面"；只有读写失败、删除确认、未保存关闭等严重情况才用置顶对话框。</li>
+    <li>保存流程：备份 → 写临时文件 → 回读校验 → 原子覆盖，成功后主程序<strong>立即应用</strong>；备份保存在 <code>TRunner\Backup</code>，只保留最近 5 份。</li>
+  </ul>
+</section>
+
+<section id="s8">
+  <h2>8. 场景方案（Settings.json 的 profiles）</h2>
+  <p>一套扇区 = 一个「场景方案」。程序按前台窗口自动匹配，命中哪个方案就切换到那套扇区；也可以从托盘「场景方案」手动锁定（勾选互斥）。</p>
+  <h3>8.1 匹配条件</h3>
+  <table>
+    <thead><tr><th>前缀</th><th>含义</th><th>示例</th></tr></thead>
+    <tbody>
+      <tr><td><code>ahk_exe</code></td><td>进程名</td><td><code>ahk_exe Code.exe</code></td></tr>
+      <tr><td><code>ahk_class</code></td><td>窗口类名</td><td><code>ahk_class CabinetWClass</code></td></tr>
+      <tr><td><code>ahk_title</code></td><td>标题包含（不区分大小写）</td><td><code>ahk_title 记事本</code></td></tr>
+    </tbody>
+  </table>
+  <p>多个条件用 <code>|</code> 分隔，任一命中即算匹配；方案按列表顺序决定优先级。</p>
+
+  <h3>8.2 图形化管理</h3>
+  <p>配置设置 →「场景方案」，或托盘 → 场景方案 →「管理场景方案…」：</p>
+  <ul>
+    <li>新建（以当前扇区为模板）、复制、删除、上移 / 下移（决定匹配优先级）、改名、改匹配条件。</li>
+    <li>选中一条点「编辑此方案扇区 →」，主编辑器列表切成该方案的扇区；改完「保存配置」只写回该方案，不动默认扇区。点「切回默认扇区」返回。</li>
+    <li>保存前逐项校验（名称空/重复、条件前缀不对、扇区为空），提示用窗口内轻提示。</li>
+  </ul>
+  <div class="note">配置文件字段名仍是 <code>profiles</code>；旧版本的 "Profile / 配置档" 就是现在的场景方案，旧配置无需修改。</div>
+</section>
+
+<section id="s9">
+  <h2>9. 定时任务 <span class="badge new">V0.31 合并</span></h2>
+  <p>托盘 →「定时任务…」。V0.31 把原来的「定时提示」和「定时关机 / 定时重启 / 定时锁屏」合并成同一个界面：<strong>一条任务 = 名称 + 动作 + 触发规则 + 启用状态</strong>。电源类的三个入口不再单独存在，只是动作换成了关机/重启/锁屏。窗口里的<strong>「取消系统关机/重启」</strong>按钮用来中止已经进入倒计时的系统关机/重启，详见 11.1。</p>
+
+  <h3>9.1 六种动作</h3>
+  <table>
+    <thead><tr><th>动作</th><th>做什么</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>提示</td><td>右下角通知条 + 托盘气泡</td><td>唯一支持「测试」按钮的动作；勾了强提示就弹居中大卡片</td></tr>
+      <tr><td>关机</td><td><code>shutdown /s /t N</code></td><td>到点先提示，N 秒后关机；倒计时内可用本窗口的「取消系统关机/重启」按钮或托盘「关机 → 取消系统关机/重启」中止（见 11.1）</td></tr>
+      <tr><td>重启</td><td><code>shutdown /r /t N</code></td><td>同上</td></tr>
+      <tr><td>锁屏</td><td><code>LockWorkStation</code></td><td>立即锁屏</td></tr>
+      <tr><td>打开程序/文件</td><td>路径 + 参数</td><td>相对路径按脚本目录解析，支持 <code>%USERPROFILE%</code> 这类变量；不会弹命令行黑框</td></tr>
+      <tr><td>关闭进程/程序</td><td>进程名或窗口标题</td><td>写 <code>.exe</code> 按进程名结束；写窗口标题/类名则先正常关闭窗口，关不掉再结束进程</td></tr>
+    </tbody>
+  </table>
+
+  <h3>9.2 四种触发方式</h3>
+  <table>
+    <thead><tr><th>方式</th><th>说明</th><th>示例</th></tr></thead>
+    <tbody>
+      <tr><td>整点</td><td>时间段内每个整点，可加分钟偏移</td><td>偏移 0 = 整点；50 = 每小时第 50 分</td></tr>
+      <tr><td>指定时刻</td><td>自己列出时刻，逗号分隔</td><td><code>09:15,12:30,17:45</code></td></tr>
+      <tr><td>固定间隔</td><td>从时间段起点起，每隔 N 分钟/秒</td><td>每 45 分钟提醒喝水</td></tr>
+      <tr><td>一次性</td><td>绝对时刻 <code>yyyy-MM-dd HH:mm[:ss]</code>，只触发一次</td><td><code>2026-12-20 18:00</code>；执行后自动停用，不会第二天重复</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>周几可多选，全不勾 = 每天；结束时间必须晚于开始时间（跨天请拆成两条）。</li>
+    <li>只写 <code>HH:mm</code> 的一次性任务按"今天"算；写成 <code>2026/12/20 18:00</code> 也认。</li>
+    <li>支持总开关、逐条启用/停用、提示音、强提示、测试。选中一条点「启用/停用」，列表状态立即变为 ✔ 启用 / ✖ 停用，并弹出轻提示说明；没选行时也会提示。</li>
+    <li>「测试」只对「提示」动作生效，其它动作会提示你先换成提示再测，避免误关机。</li>
+    <li>提示同时走两条通道：托盘气泡 + 屏幕右下角通知条；系统通知被关掉时通知条仍然可见。</li>
+    <li><strong>强提示</strong>：勾选后到点弹屏幕居中大卡片，必须点「知道了」；不理它每 20 秒再响一次（最多 3 次），5 分钟后自动关闭。</li>
+    <li>通知条鼠标悬停时右上角出现 ✕，可立即关闭，不必等它自动消失。</li>
+    <li>数据存在 <code>TRunner\Alerts.json</code>，可多机拷贝；程序启动即开始调度，关掉设置窗口也不会停。</li>
+  </ul>
+
+  <h3>9.3 倒计时浮窗 <span class="badge new">V0.31.1 重做</span></h3>
+  <p>在「定时任务」窗口底部勾选<strong>显示倒计时</strong>，选择<strong>位置</strong>与<strong>倒计时显示</strong>范围，桌面就会浮出圆角胶囊，显示任务还剩多少时间：</p>
+  <table>
+    <thead><tr><th>显示范围</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>最近触发的一条（默认）</td><td>只显示所有启用任务里最快到点的那一条：大号时间 + 下方任务名</td></tr>
+      <tr><td>指定任务</td><td>点旁边「选择任务…」弹出勾选列表，可多选任意几条；浮窗按剩余时间从近到远列出这些任务（每行「名称 + 时间」）</td></tr>
+      <tr><td>全部任务</td><td>列出所有启用且有待触发时刻的任务，按剩余时间从近到远；最多显示 8 条，超出显示「…另有 N 条任务」</td></tr>
+    </tbody>
+  </table>
+  <table>
+    <thead><tr><th>位置（九宫格）</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>左上 / 中上 / 右上</td><td>贴屏幕顶边，距边 18 像素</td></tr>
+      <tr><td>左中 / 正中（中央）/ 右中</td><td>屏幕垂直中线附近，适合宽屏但不挡任务栏</td></tr>
+      <tr><td>左下 / 中下 / 右下</td><td>贴工作区底边（已扣掉任务栏）。默认右上</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>显示格式 <code>时:分:秒</code>（超过 1 天显示 <code>N天 时:分:秒</code>）；1 秒刷新；<strong>剩余不足 60 秒时文字变红</strong>。</li>
+    <li><strong>宽度随文字自适应</strong>，时间与任务名都在胶囊内水平居中；不再有固定宽度导致框比文字宽很多的问题。</li>
+    <li><strong>配色</strong>：柔和深石板色圆角底板（<code>#262B33</code>）+ 浅灰白文字（主文字 <code>#F3F5F8</code>、任务名 <code>#C6CCD4</code>、紧急 <code>#FF9B9B</code>），在浅色和深色程序界面上都不突兀。</li>
+    <li><strong>背景透明度</strong>：在「配置设置 → 全局设置 → 倒计时背景透明度」（0~255，默认 165）调整；只影响圆角底板，<strong>文字始终不透明</strong>。改完点「确定」，再点主窗口「保存配置」写入 <code>Settings.json</code>（<code>appearance.countdownBgAlpha</code>）。填 0 = 只剩文字。</li>
+    <li>窗口是<strong>点击穿透</strong>（<code>WS_EX_TRANSPARENT</code>）且<strong>不抢焦点</strong>（<code>WS_EX_NOACTIVATE</code>）：点它等于点它下面那个窗口，不会打断你正在做的事。</li>
+    <li>总开关关闭、或所选范围内没有待触发任务时自动隐藏；任务执行完立刻切换/刷新。</li>
+    <li>放在右下角时会检测通知条的位置，两条信息重叠就自动上移让位。</li>
+    <li>位置固定在九个锚点上（不能自由拖动），这样换机器、改分辨率也不会跑到屏幕外。想更醒目可以同时开「强提示」；嫌占地方就关掉倒计时、只留强提示。</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <h2>10. 窗口管理</h2>
+  <h3>10.1 置顶与布局</h3>
+  <ul>
+    <li>窗口置顶：给目标窗口加一个置顶标记，再次执行取消；标记会跟随窗口移动。</li>
+    <li>布局：居中、左半屏、右半屏、最大化、还原、移动到下一个显示器。</li>
+  </ul>
+
+  <h3>10.2 隐藏窗口</h3>
+  <ul>
+    <li>扇区「隐藏当前窗口」隐藏的是<strong>右键按下瞬间（圆心起点）</strong>鼠标下的窗口；拖动过程中鼠标移到别处也不会隐藏错目标。</li>
+    <li>全局快捷键默认 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd>：鼠标移到目标窗口上直接按即可，不必先打开管理窗口。</li>
+    <li>在「窗口隐藏管理」窗口底部可改键并「应用并保存」：支持 <code>Ctrl+Alt+H</code>、<code>Win+H</code>、<code>F8</code> 等写法，写入 <code>Settings.json</code> 的 <code>hiddenWindowHotkey</code>，立即生效。</li>
+    <li>管理窗口可恢复选中 / 全部恢复、隐藏标题、收成小图标；最多同时隐藏 50 个。</li>
+    <li>桌面、任务栏、提示条与本程序的管理窗口不会被隐藏。</li>
+  </ul>
+</section>
+
+<section id="s11">
+  <h2>11. 电源与系统工具</h2>
+  <h3>11.1 取消系统关机 / 重启 <span class="badge new">V0.31.1 补充说明</span></h3>
+  <p><strong>「取消系统关机/重启」</strong>有两个入口，作用完全相同：</p>
+  <ul>
+    <li>「定时任务」窗口中间按钮行的<strong>「取消系统关机/重启」</strong>按钮；</li>
+    <li>托盘右键菜单 →「关机」→「取消系统关机/重启」。</li>
+  </ul>
+  <p>它调用 Windows 的 <code>shutdown /a</code>（中止系统关机），用来紧急撤销<strong>已经进入倒计时、但还没真正断电/重启</strong>的关机或重启：</p>
+  <ul>
+    <li>典型场景：定时任务触发了「关机（缓冲 60 秒）」，或别的程序执行了 <code>shutdown /s /t 300</code>，你临时改主意，立即点它即可中止。</li>
+    <li>能撤的是<strong>已经排入系统的关机倒计时</strong>；只在任务"到达时刻"之后才有效——任务还没到点，请在「定时任务」窗口选中它点「启用/停用」或直接删除，或关掉总开关。</li>
+    <li>执行后会清掉 TRunner 自己记录的电源运行状态；如果系统已经过倒计时进入关机流程，则无能为力。</li>
+    <li>按钮本身不会恢复被停用的一次性任务，也不会改动任何任务的规则。</li>
+    <li>用 AHK 脚本在命令行模拟：<code>shutdown /a</code>（成功返回 0，失败通常是当前没有挂起的关机）。</li>
+  </ul>
+
+  <h3>11.2 其他系统工具</h3>
+  <table>
+    <thead><tr><th>功能</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>阻止熄屏 / 睡眠</td><td>用系统执行状态标记实现，退出程序自动恢复</td></tr>
+      <tr><td>剪贴板历史</td><td>最多 30 条、单条 4000 字符；用系统剪贴板事件回调，不轮询</td></tr>
+      <tr><td>截图</td><td>区域截图 / 活动窗口截图，PNG 存到 <code>TRunner\Screens\</code></td></tr>
+      <tr><td>硬件与系统信息</td><td>CPU / 内存 / 磁盘 / 系统版本等概览</td></tr>
+      <tr><td>媒体键</td><td>播放 / 暂停 / 上一首 / 下一首</td></tr>
+      <tr><td>桌面 / 任务管理器 / 回收站</td><td>显示隐藏桌面、打开任务管理器、清空回收站</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="s12">
+  <h2>12. 外观配置参考（Settings.json → appearance）</h2>
+  <p>颜色写 <code>RRGGBB</code>，可带 <code>0x</code> 或 <code>#</code> 前缀；非法值会被忽略。改完保存，2 秒内自动热重载。</p>
+  <table>
+    <thead><tr><th style="width:190px">字段</th><th style="width:130px">默认</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td><code>windowSize</code></td><td>500</td><td>菜单窗口边长（200–2000），半径不得超过它的一半</td></tr>
+      <tr><td><code>outerRadius</code></td><td>250</td><td>外圆半径（60–1000，实际受 windowSize 限制）</td></tr>
+      <tr><td><code>penColor</code></td><td>0xFFFFFF</td><td>圆环 / 分割线颜色</td></tr>
+      <tr><td><code>penWidth</code></td><td>2</td><td>线条粗细（1–20）</td></tr>
+      <tr><td><code>bgColor</code></td><td>0xF0F0F0</td><td>背景色</td></tr>
+      <tr><td><code>textColor</code></td><td>0x000000</td><td>文字颜色</td></tr>
+      <tr><td><code>fontSize</code></td><td>14</td><td>扇区文字字号（6–72）</td></tr>
+      <tr><td><code>fontWeight</code></td><td>700</td><td>字重（100–900）</td></tr>
+      <tr><td><code>iconSize</code></td><td>medium</td><td><strong>V0.31 新增</strong> 扇区图标大小：<code>small</code>（16px）/ <code>medium</code>（22px）/ <code>large</code>（28px），非法值按 medium 处理；只影响圆环，速览菜单由系统绘制</td></tr>
+      <tr><td><code>escapeRadius</code></td><td>40</td><td>取消半径(圆心区域)（10–300），也是圆心小圆半径</td></tr>
+      <tr><td><code>background</code></td><td>default</td><td>default / transparent / comfortable</td></tr>
+      <tr><td><code>backgroundAlpha</code></td><td>230</td><td>半透明时的不透明度（0–255）</td></tr>
+      <tr><td><code>countdownBgAlpha</code></td><td>165</td><td><strong>V0.31.1 新增</strong> 倒计时浮窗圆角底板透明度（0–255）；只影响背景，文字始终不透明。0 = 只显示文字</td></tr>
+      <tr><td><code>highlightColor</code></td><td>0x3399FF</td><td>高亮扇区颜色</td></tr>
+      <tr><td><code>highlightAlpha</code></td><td>80</td><td>高亮不透明度（0–255）</td></tr>
+      <tr><td><code>guideColor</code></td><td>0x8AA6A3</td><td>拖动辅助线颜色</td></tr>
+      <tr><td><code>guideAlpha</code></td><td>175</td><td>辅助线不透明度（0–255）</td></tr>
+      <tr><td><code>guideWidth</code></td><td>3</td><td>辅助线粗细（1–6）</td></tr>
+      <tr><td><code>guideCenterRadius</code></td><td>3</td><td>圆心辅助点半径（1–10）</td></tr>
+    </tbody>
+  </table>
+  <p>顶层开关：<code>showMenuIcon</code>（圆环是否显示图标）、<code>showSectorIcon</code>（速览菜单是否显示图标）、<code>hiddenWindowHotkey</code>（隐藏窗口快捷键）。</p>
+</section>
+
+<section id="s13">
+  <h2>13. 资源占用</h2>
+  <ul>
+    <li>拖动辅助线只绘制"线段包围盒"大小的位图（约 6 KB），位移小于 3 像素不重绘，不再每帧重建 500×500 位图。</li>
+    <li>四层窗口的透明区域本身即可点击穿透，没有全局 <code>WM_NCHITTEST</code> 钩子。</li>
+    <li>剪贴板历史走系统事件回调，不每秒读剪贴板。</li>
+    <li>定时任务不轮询：只在"下一个触发时刻"和"次日 0 点"被唤醒，平时 CPU 占用为 0。倒计时浮窗只在勾选「显示倒计时」时挂一个 1 秒定时器，取消后立即注销，且只在秒数真的变化时才改文字。</li>
+    <li>运行时监控 2 秒一次，且只在"前台窗口或标题变化"时才重新匹配场景方案。</li>
+    <li>内存上限：隐藏窗口 50 个、剪贴板历史 30 条、程序图标分帧加载。</li>
+  </ul>
+</section>
+
+<section id="s14">
+  <h2>14. 常见问题</h2>
+  <h3>Q：右键拖不出菜单？</h3>
+  <p>先托盘 →「刷新UI」（<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>F5</kbd>）；仍不行检查 <code>Settings.json</code> 语法，或看 <code>TRunner\error.log</code>。</p>
+
+  <h3>Q：系统右键菜单没了？</h3>
+  <p>普通单击（移动 ≤5 像素）会自动转发给系统，行为与原生一致；异常时刷新 UI。</p>
+
+  <h3>Q：改了配置没生效？</h3>
+  <p>编辑器保存会自动热应用；手工改文件后 2 秒内自动重载。若改的是热键，按托盘「重载脚本」。</p>
+
+  <h3>Q：快速搜索一按就没了？</h3>
+  <p>V0.30 起失去焦点即关闭，这是设计行为。用 <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>空格</kbd> 重新呼出即可。</p>
+
+  <h3>Q：扇区太多挤在一起？</h3>
+  <p>1–8 单环、9–16 双环、17 以上三环；建议单环不超过 8 个，名称控制在 8 字以内。</p>
+
+  <h3>Q：数据文件在哪？</h3>
+  <p>全部在脚本目录 <code>TRunner\</code>：<code>Alerts.json</code>（定时任务 + 倒计时位置）、<code>InstalledAppsCache_v2.json</code>、<code>Backup\</code>、<code>Screens\</code>、<code>error.log</code>。旧版遗留的 <code>PowerTask.json</code> 已不再使用，可以直接删。</p>
+
+  <h3>Q：倒计时浮窗看不见 / 挡了别的东西？</h3>
+  <p>它只在「定时任务」里勾了「显示倒计时」<strong>且总开关打开、所选范围里存在待触发任务</strong>时才出现。挡住内容就换个九宫格位置（右下角会和通知条自动让位），或在「全局设置 → 倒计时背景透明度」调低不透明度（0 只剩文字）；不想看就取消勾选。它本身点击穿透，不会挡住下面窗口的点击。显示范围（最近一条 / 指定任务 / 全部任务）也在同一个窗口的「倒计时显示」下拉里切换。</p>
+
+  <h3>Q：保存配置后没反应？</h3>
+  <p>V0.31 起保存成功会在窗口内弹一条 2.8 秒的轻提示（含备份文件名），不必再找状态栏；看不到提示说明保存失败，这时会弹带 owner 的警告框并说明原因。</p>
+
+  <h3>Q：从旧版升级要注意什么？</h3>
+  <p>直接用旧 <code>Settings.json</code>（键名兼容）。<code>\\icons\\xx.ico</code> 这类坏路径会自动纠正；图标索引会自动换算成 0 基并备份。</p>
+
+  <h3>Q：帮助窗口没了？</h3>
+  <p>V0.30 起不再内置帮助窗口，托盘「帮助」直接打开本文档（<code>docs\TRunner使用手册.html</code>），可以搜索、打印、单独分发。</p>
+</section>
+
+<section id="s15">
+  <h2>15. 故障排查</h2>
+  <h3>15.1 日志位置</h3>
+  <ul>
+    <li><code>TRunner\error.log</code>：启动失败、热键注册失败、回调异常。</li>
+    <li><code>TRunner\selftest.log</code>：内置自检结果。</li>
+  </ul>
+
+  <h3>15.2 命令行诊断参数</h3>
+  <table>
+    <thead><tr><th>参数</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td><code>--check</code></td><td>只加载脚本做语法校验，退出码 0 = 通过</td></tr>
+      <tr><td><code>--selftest</code></td><td>跑内置自检（当前 114 项），结果写 <code>TRunner\selftest.log</code></td></tr>
+      <tr><td><code>--diag</code></td><td>启动失败时不弹错误框，只写日志</td></tr>
+      <tr><td><code>--demo N</code></td><td>弹一次圆形菜单并截图（N 为字号，如 <code>--demo 20</code>）</td></tr>
+      <tr><td><code>--editoropen</code></td><td>打开配置编辑器与全局设置，记录控件数与尺寸</td></tr>
+      <tr><td><code>--profileopen</code></td><td>打开场景方案窗口并新建一套方案（不落盘）</td></tr>
+      <tr><td><code>--hiddenmgr</code></td><td>打开窗口隐藏管理界面并截图</td></tr>
+      <tr><td><code>--traytrace</code></td><td>构建托盘菜单并记录默认项与 Tooltip</td></tr>
+      <tr><td><code>--alertui</code> / <code>--alertfire</code> / <code>--alertmode hourly|times</code></td><td>定时任务界面与真实触发验证</td></tr>
+      <tr><td><code>--taskui</code></td><td>打开定时任务管理窗与编辑器，各截一张图，结果写 <code>TRunner\taskui.log</code></td></tr>
+      <tr><td><code>--counttest</code></td><td>逐一定位倒计时浮窗的九个锚点、读窗口扩展样式并截图，结果写 <code>TRunner\count.log</code>（V0.31 新增）</td></tr>
+      <tr><td><code>--countmulti</code></td><td>分别以「全部任务 / 指定任务 / 最近一条」三种范围渲染倒计时并截图，写 <code>TRunner\countmulti.log</code>（V0.31.1 新增）</td></tr>
+      <tr><td><code>--toasttest</code> / <code>--toastclose</code> / <code>--colortest</code></td><td>轻提示居中、通知条关闭、取色联动验证</td></tr>
+    </tbody>
+  </table>
+
+  <h3>15.3 反馈问题时请附上</h3>
+  <ol>
+    <li><code>TRunner\error.log</code> 最后 30 行</li>
+    <li><code>--selftest</code> 的输出（<code>TRunner\selftest.log</code>）</li>
+    <li>问题复现步骤（哪个热键、哪个窗口、什么现象）</li>
+  </ol>
+</section>
+
+<section id="s16">
+  <h2>16. 版本变更</h2>
+  <h3>V0.31.3（2026-12-17）</h3>
+  <ul>
+    <li><strong>修复呼出圆菜单瞬间闪一下辅助线</strong>：辅助线层不再在圆菜单显示时提前 Show 上一次拖动残留的分层表面，改为等新辅助线位图与位置更新完成后再显示。</li>
+  </ul>
+  <h3>V0.31.2（2026-12-17）</h3>
+  <ul>
+    <li><strong>修复开机启动不生效</strong>：启动文件夹快捷方式改为 <code>AutoHotkey64.exe "TRunnerV0.31.ahk"</code>（图标仍为脚本自身），不再走 <code>.ahk</code> 关联 → AutoHotkeyUX Launcher 的间接链路；切换开机启动时自动删除旧版遗留的 <code>HKCU\...\Run\TRunner</code>；新增 <code>TRunner\startup.log</code> 启动留痕。</li>
+  </ul>
+  <h3>V0.31.1（2026-12-16）</h3>
+  <ul>
+    <li><strong>开机启动快捷方式</strong>：V0.31.1 曾改为直接指向脚本本体，实际在开机早期存在不启动风险，已在 0.31.2 改为直启解释器加载脚本。</li>
+    <li><strong>修复一次性任务保存报错</strong>：选「一次性」填时刻点确定时抛 <code>Expected a Number but got a String</code>（AHK v2 不能用 <code>&lt;=</code> 比较带空格日期字符串），改用 <code>StrCompare</code>；同时拒绝 <code>2026-02-30</code> 这类不存在的日期。</li>
+    <li><strong>倒计时浮窗重做</strong>：可显示「最近触发的一条 / 指定任务（可多选）/ 全部任务（最多 8 条，按剩余时间升序）」；宽度随文字自适应、文字在框内居中；背景圆角底板改用柔和深石板色 + 浅灰白字；<strong>背景透明度</strong>在「全局设置 → 倒计时背景透明度」调整（0~255，只影响底板，文字始终不透明）；超过 1 天显示「N天 时:分:秒」。</li>
+    <li><strong>取消系统关机/重启</strong>：定时任务窗口里的同名按钮与托盘菜单里的同名项作用相同，详见第 11 章说明。</li>
+    <li>新增诊断参数 <code>--countmulti</code>（全部 / 指定 / 最近一条三种倒计时范围截图）。</li>
+  </ul>
+  <h3>V0.31.0（2026-12-15）</h3>
+  <ul>
+    <li><strong>扇区图标大小三档</strong>：全局设置新增「扇区图标大小」小 / 中 / 大（16 / 22 / 28px 上限），仍按环宽与扇区剩余空间自适应，不会顶出扇区或压住文字。</li>
+    <li><strong>定时功能合并为「定时任务」</strong>：定时提示 + 定时关机 / 重启 / 锁屏合成一套规则；动作扩到六种（提示 / 关机 / 重启 / 锁屏 / 打开程序或文件 / 关闭进程或程序），触发方式新增「一次性」。</li>
+    <li><strong>倒计时浮窗</strong>：九宫格定位显示下一条任务的剩余时:分:秒，点击穿透、不抢焦点、剩余 1 分钟内变红、与通知条重叠自动让位。</li>
+    <li><strong>保存即反馈</strong>：配置保存成功在窗口内弹轻提示（含备份文件名）；写入失败仍用必须点掉的全局警告框。</li>
+    <li>托盘 Tooltip 合并为「定时任务：N 条已启用」+「下次：HH:MM:SS 任务名」；关机子菜单只留「取消系统关机/重启」。</li>
+    <li>内置自检 94 → 114 项。</li>
+  </ul>
+  <h3>V0.30.0（2026-12-15）</h3>
+  <ul>
+    <li><strong>快速搜索界面再精简</strong>：去掉标题栏、关闭按钮与四周空白，默认只剩输入框；<kbd>Esc</kbd> 或失去焦点即关；展开态紧凑排布，状态说明完整显示不再截断。</li>
+    <li><strong>热键调整</strong>：扇区速览 <code>Win+Shift+A</code>（原 Win+Alt+T）；快速搜索 <code>Win+Ctrl+Space</code>（原 Win+Space）；取消 <code>Win+T</code> 与 <code>Win+Space</code> 占用。</li>
+    <li><strong>帮助改为独立文档</strong>：移除内置帮助窗口，托盘「帮助」打开本 HTML 手册；「关于」保留。</li>
+  </ul>
+  <h3>V0.29.2（2026-12-14）</h3>
+  <ul>
+    <li>「隐藏当前窗口」改为隐藏右键按下瞬间（圆心）所在窗口。</li>
+    <li>新增隐藏窗口全局快捷键（默认 Ctrl+Alt+H，可自定义）。</li>
+  </ul>
+  <h3>V0.29.1 / V0.29</h3>
+  <ul>
+    <li>斜扇区文字压图标、文字被圆切掉的问题修复（四角验收 + 图标逐级收缩 + 成组居中）。</li>
+    <li>场景方案图形化管理；扇区文字折行优先，字号统一。</li>
+    <li>恢复圆心小圆，取消半径直接控制它；Profile 统一改称「场景方案」。</li>
+  </ul>
+  <p>完整变更记录见 <code>docs\CHANGELOG.md</code>。</p>
+</section>
+
+<section id="s17">
+  <h2>17. 目录结构与许可</h2>
+  <pre><code>TRunnerV0.31.ahk          入口（只做 #Include 与启动）
+Core\                     版本、路径、JSON、GDI+、定时器、电源、图标、配置、菜单构建、自检
+UI\                       通知条、渲染（四层分层窗口）、输入（右键状态机与热键）
+Tray\                     托盘菜单与启动流程
+Editor\                   配置编辑器、场景方案编辑器
+Features\                 功能模块（Apps / Windows / Screen / Clipboard / Hardware / Power / Audio / Alert）
+docs\                     使用手册（本文档）、CHANGELOG、代码审查报告
+icons\                    自定义图标
+TRunner\                  运行期数据（缓存 / 备份 / 截图 / 日志），可整体删除重建</code></pre>
+  <p>个人自用工具，可自由修改分发。修改后请保留作者与版本信息；二次分发请一并带上本手册。</p>
+</section>
+
+<footer>TRunner V0.31.0 · 使用手册 · 2026-12-15 · 作者 寻月</footer>
+</main>
+</div>
+</body>
+</html>

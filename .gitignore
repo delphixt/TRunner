@@ -1,0 +1,16 @@
+# 运行期数据与本地个人配置，不进仓库
+TRunner/
+Settings.json
+Settings - 复制.json
+Settings (原始文件).json
+*.log
+*.zip
+Screens/
+*.png
+docs/Git推送说明.md
+
+# 编辑器/系统杂项
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
