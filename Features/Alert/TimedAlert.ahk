@@ -476,11 +476,14 @@ ExecuteAlertTask(a) {
 
     kind := AlertField(a, "kind", "tip")
     name := AlertField(a, "name", "定时任务")
+    t0 := A_TickCount
+    LogInfo("ALERT", "task_fire name=" Log.Clean(name) " kind=" kind " mode=" AlertField(a, "mode", "hourly"))
 
     if (A_Args.Length && String(A_Args[1]) = "--alertfire")
         try FileAppend("ExecuteAlertTask " FormatTime(, "HH:mm:ss") " 「" name "」 kind=" kind "`n",
             TRStatePath("alertfire.log"), "UTF-8")
 
+    try {
     switch kind {
         case "tip":
             FireTipAlert(a)
@@ -513,6 +516,7 @@ ExecuteAlertTask(a) {
                     Run(cmd, A_ScriptDir)
                     ShowAppNotify("定时任务", name "：已打开 " target, "ok", 4000)
                 } catch as e {
+                    LogErrorExc("ALERT", "run_failed name=" Log.Clean(name) " target=" Log.Clean(target), e)
                     ShowAppNotify("定时任务", name "：打开失败 " e.Message, "error", 6000)
                 }
             }
@@ -527,6 +531,9 @@ ExecuteAlertTask(a) {
 
         default:
             FireTipAlert(a)
+    }
+    } finally {
+        LogDebug("ALERT", "task_done name=" Log.Clean(name) " kind=" kind " elapsed=" (A_TickCount - t0) "ms")
     }
 }
 

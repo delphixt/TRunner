@@ -1,15 +1,15 @@
 ; ============================================================
-; TRunner V0.31.3 — 圆形快捷菜单
+; TRunner V0.40.0 — 圆形快捷菜单
 ; 入口文件：只做 #Include 组装与启动调用，不含业务逻辑
 ;
 ; 目录结构
-;   Core\       版本、路径、JSON、GDI+、定时器、电源、图标、配置、命令、菜单构建、帮助
+;   Core\       版本、路径、JSON、GDI+、定时器、电源、图标、配置、命令、菜单构建、帮助、运行日志、诊断看门狗
 ;   UI\         通知条、渲染（四层分层窗口）、输入（右键状态机与热键）
 ;   Tray\       托盘菜单与启动流程
 ;   Editor\     配置编辑器
 ;   Features\   各功能模块（按领域分子目录）
 ;
-; 自检：TRunnerV0.31.ahk --check  仅加载并做语法校验后立即退出
+; 自检：TRunnerV0.40.ahk --check  仅加载并做语法校验后立即退出
 ; ============================================================
 
 #Requires AutoHotkey v2.0
@@ -27,6 +27,7 @@ CoordMode "Pixel", "Screen"
 ; ---------------- Core ----------------
 #Include Core\Version.ahk
 #Include Core\Paths.ahk
+#Include Core\Log.ahk
 #Include Core\Json.ahk
 #Include Core\GdiPlus.ahk
 #Include Core\TimerManager.ahk
@@ -34,6 +35,7 @@ CoordMode "Pixel", "Screen"
 #Include Core\IconManager.ahk
 #Include Core\FeatureManager.ahk
 #Include Core\Globals.ahk
+#Include Core\Diagnostics.ahk
 #Include Core\Command.ahk
 #Include Core\Config.ahk
 #Include Core\MenuBuild.ahk
@@ -96,7 +98,7 @@ if (A_Args.Length && String(A_Args[1]) = "--hiddenmgr") {
 }
 
 ; ---- 程序快速搜索界面自检（诊断用）：默认高度、无标题栏、展开/收起 ----
-; 用法：TRunnerV0.31.ahk --quicksearch   结果写 TRunner\quicksearch.log
+; 用法：TRunnerV0.40.ahk --quicksearch   结果写 TRunner\quicksearch.log
 if (A_Args.Length && String(A_Args[1]) = "--quicksearch") {
     try {
         global InstalledAppsGui, InstalledAppsEdit, QuickSearchShownAt
@@ -143,11 +145,12 @@ try {
 } catch as e {
     try {
         TREnsureDataDir()
-        FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") "  启动失败：`n" e.Message "`n" e.Stack "`n`n",
-            TRStatePath("error.log"), "UTF-8")
+        LogErrorExc("APP", "startup_failed", e)
+        LogError("APP", "startup_failed_state state=[" TRInputStateStr() "]")
+        Log.Shutdown("startup_failed")
     }
     if !(A_Args.Length && String(A_Args[1]) = "--diag")
-        MsgBox("启动失败：`n" e.Message "`n`n详细信息已写入 TRunner\error.log", AppName " " AppVersion, "IconX")
+        MsgBox("启动失败：`n" e.Message "`n`n详细信息已写入 TRunner\logs\trunner.log 与 TRunner\error.log", AppName " " AppVersion, "IconX")
     ExitApp(1)
 }
 
@@ -158,8 +161,50 @@ if (A_Args.Length && String(A_Args[1]) = "--traytrace") {
     ExitApp(0)
 }
 
+; ---- 看门狗自愈自检（诊断用）：模拟"右键抬起丢失"留下的卡死状态，看门狗应自动复位 ----
+; 用法：TRunnerV0.40.ahk --watchdogtest   结果写 TRunner\watchdog.log
+if (TRModeArg() = "--watchdogtest") {
+    Sleep 700
+    lg := TRStatePath("watchdog.log")
+    healed := false
+    took := 0
+    try {
+        LogInfo("TEST", "watchdogtest_begin state=[" TRInputStateStr() "]")
+        ; 人为摆出"右键已松开但脚本不知道"的状态：不再真正按住鼠标，也不 Show 分层窗口
+        ourRButtonDown := true
+        rbuttonDown := true
+        isInteracting := true
+        isMenuVisible := true
+        hasDragged := true
+        startMouseX := A_ScreenWidth // 2
+        startMouseY := A_ScreenHeight // 2
+        t0 := A_TickCount
+        deadline := t0 + 6000
+        loop {
+            Sleep 150
+            if (!ourRButtonDown && !rbuttonDown && !isInteracting && !isMenuVisible) {
+                healed := true
+                break
+            }
+            if (A_TickCount > deadline)
+                break
+        }
+        took := A_TickCount - t0
+        rec := 0
+        try rec := InStr(FileRead(Log.File, "UTF-8"), "stuck_input_recovered") ? 1 : 0
+        LogInfo("TEST", "watchdogtest_end healed=" (healed ? 1 : 0) " took=" took "ms recovered_logged=" rec)
+        FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") "  healed=" (healed ? 1 : 0)
+            . " 耗时=" took "ms 日志含恢复记录=" rec " 状态=[" TRInputStateStr() "]`n", lg, "UTF-8")
+    } catch as e {
+        try FileAppend("失败：" e.Message "`n" e.Stack "`n", lg, "UTF-8")
+        ExitApp(2)
+    }
+    Sleep 250
+    ExitApp(healed ? 0 : 3)
+}
+
 ; ---- 定时提示界面自检（诊断用）----
-; 用法：TRunnerV0.31.ahk --alertui   结果写 TRunner\alert.log
+; 用法：TRunnerV0.40.ahk --alertui   结果写 TRunner\alert.log
 if (A_Args.Length && String(A_Args[1]) = "--alertui") {
     Sleep 300
     lg := TRStatePath("alert.log")
@@ -202,7 +247,7 @@ if (A_Args.Length && String(A_Args[1]) = "--alertui") {
 }
 
 ; ---- 倒计时浮窗自检（V0.31 诊断用）：九宫格定位 + 内容 + 截图 ----
-; 用法：TRunnerV0.31.ahk --counttest   结果写 TRunner\count.log
+; 用法：TRunnerV0.40.ahk --counttest   结果写 TRunner\count.log
 if (A_Args.Length && String(A_Args[1]) = "--counttest") {
     Sleep 300
     lg := TRStatePath("count.log")
@@ -247,7 +292,7 @@ if (A_Args.Length && String(A_Args[1]) = "--counttest") {
 }
 
 ; ---- 倒计时多任务自检（V0.31.1 诊断用）：全部任务 / 指定任务两种范围截图 ----
-; 用法：TRunnerV0.31.ahk --countmulti   结果写 TRunner\countmulti.log
+; 用法：TRunnerV0.40.ahk --countmulti   结果写 TRunner\countmulti.log
 if (A_Args.Length && String(A_Args[1]) = "--countmulti") {
     Sleep 300
     lg := TRStatePath("countmulti.log")
@@ -286,7 +331,7 @@ if (A_Args.Length && String(A_Args[1]) = "--countmulti") {
 }
 
 ; ---- 定时任务界面自检（V0.31 诊断用）：管理窗口 + 编辑器截图 ----
-; 用法：TRunnerV0.31.ahk --taskui   截图与信息写 TRunner\taskui.log / Screens
+; 用法：TRunnerV0.40.ahk --taskui   截图与信息写 TRunner\taskui.log / Screens
 if (A_Args.Length && String(A_Args[1]) = "--taskui") {
     Sleep 300
     lg := TRStatePath("taskui.log")
@@ -324,7 +369,7 @@ if (A_Args.Length && String(A_Args[1]) = "--taskui") {
 }
 
 ; ---- 定时提示调度自检（诊断用）：造一条 1 分钟后触发的内存规则，等它真的响 ----
-; 用法：TRunnerV0.31.ahk --alertfire   结果写 TRunner\alertfire.log（约 90 秒）
+; 用法：TRunnerV0.40.ahk --alertfire   结果写 TRunner\alertfire.log（约 90 秒）
 if (A_Args.Length && String(A_Args[1]) = "--alertfire") {
     Sleep 300
     lg := TRStatePath("alertfire.log")
@@ -366,7 +411,7 @@ if (A_Args.Length && String(A_Args[1]) = "--alertfire") {
 }
 
 ; ---- 强提示自检（诊断用）：弹出中央大卡片，记录窗口状态后关闭 ----
-; 用法：TRunnerV0.31.ahk --strongtest   结果写 TRunner\strong.log
+; 用法：TRunnerV0.40.ahk --strongtest   结果写 TRunner\strong.log
 if (A_Args.Length && String(A_Args[1]) = "--strongtest") {
     Sleep 300
     lg := TRStatePath("strong.log")
@@ -394,7 +439,7 @@ if (A_Args.Length && String(A_Args[1]) = "--strongtest") {
 }
 
 ; ---- 定时提示「整点/指定时刻」链路自检（诊断用）----
-; 用法：TRunnerV0.31.ahk --alertmode hourly   或   --alertmode times
+; 用法：TRunnerV0.40.ahk --alertmode hourly   或   --alertmode times
 ; 说明：不打开管理界面，直接依赖启动时的调度（复现"设置完关掉界面就不响"的场景）
 ; 结果写 TRunner\alertmode.log
 if (A_Args.Length && String(A_Args[1]) = "--alertmode") {
@@ -443,7 +488,7 @@ if (A_Args.Length && String(A_Args[1]) = "--alertmode") {
 }
 
 ; ---- 界面内轻提示自检（诊断用）：造一个宿主窗口，验证 Toast 居中且可见 ----
-; 用法：TRunnerV0.31.ahk --toasttest   结果写 TRunner\toast.log 并截图
+; 用法：TRunnerV0.40.ahk --toasttest   结果写 TRunner\toast.log 并截图
 if (A_Args.Length && String(A_Args[1]) = "--toasttest") {
     Sleep 300
     lg := TRStatePath("toast.log")
@@ -472,7 +517,7 @@ if (A_Args.Length && String(A_Args[1]) = "--toasttest") {
 }
 
 ; ---- 色块刷新自检（诊断用）：验证换色后色块像素真的变了 ----
-; 用法：TRunnerV0.31.ahk --colortest   结果写 TRunner\color.log 并截图
+; 用法：TRunnerV0.40.ahk --colortest   结果写 TRunner\color.log 并截图
 if (A_Args.Length && String(A_Args[1]) = "--colortest") {
     Sleep 300
     lg := TRStatePath("color.log")
@@ -511,7 +556,7 @@ if (A_Args.Length && String(A_Args[1]) = "--colortest") {
 }
 
 ; ---- 通知条关闭按钮自检（诊断用）：鼠标移上去应出现叉号且可点 ----
-; 用法：TRunnerV0.31.ahk --toastclose   结果写 TRunner\toastclose.log 并截图
+; 用法：TRunnerV0.40.ahk --toastclose   结果写 TRunner\toastclose.log 并截图
 if (A_Args.Length && String(A_Args[1]) = "--toastclose") {
     Sleep 300
     lg := TRStatePath("toastclose.log")
@@ -562,7 +607,7 @@ if (A_Args.Length && String(A_Args[1]) = "--demo") {
 }
 
 ; ---- 场景方案窗口自检：打开编辑器 → 场景方案管理 → 新建一个方案（不保存）并截图 ----
-; 用法：TRunnerV0.31.ahk --profileopen   结果写 TRunner\profile.log
+; 用法：TRunnerV0.40.ahk --profileopen   结果写 TRunner\profile.log
 if (A_Args.Length && String(A_Args[1]) = "--profileopen") {
     Sleep 400
     lg := TRStatePath("profile.log")
@@ -594,7 +639,7 @@ if (A_Args.Length && String(A_Args[1]) = "--profileopen") {
 }
 
 ; ---- 配置编辑器自检（诊断用）：打开主窗口与全局设置，记录控件数与尺寸 ----
-; 用法：TRunnerV0.31.ahk --editoropen   结果写 TRunner\editor.log
+; 用法：TRunnerV0.40.ahk --editoropen   结果写 TRunner\editor.log
 if (A_Args.Length && String(A_Args[1]) = "--editoropen") {
     Sleep 400
     lg := TRStatePath("editor.log")

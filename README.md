@@ -1,4 +1,4 @@
-# TRunner V0.31 — 右键一拖，圆形直达
+# TRunner V0.40 — 右键一拖，圆形直达
 
 ![TRunner 宣传海报](docs/images/poster.png)
 
@@ -11,7 +11,7 @@ AutoHotkey v2.0 编写的 Windows 圆形快捷菜单工具：按住鼠标右键�
 **核心优势（对比同类更突出）**
 
 - **占用资源少**：事件驱动 + 单个一次性定时器，空闲时 CPU 接近 0，内存有明确上限，长期挂机不膨胀；不像常驻面板/启动器那样持续吃资源。
-- **体积小**：纯 AutoHotkey v2 脚本，源码约 400 KB、整包约 2 MB（含图标，不含文档截图）；无需安装几十 MB 的 Electron / .NET / Python 运行时，解压即用、绿色便携。
+- **体积小**：纯 AutoHotkey v2 脚本，源码约 450 KB、整包约 2 MB（含图标，不含文档截图）；无需安装几十 MB 的 Electron / .NET / Python 运行时，解压即用、绿色便携。
 - **高度可定制**：扇区 1~3 层自动布局（默认示例 16 扇区两层）、图标小/中/大三档、字号/配色/透明度/半径/辅助线均可调，还能按窗口自动切换场景方案。
 - **鼠标一拖直达**：任意窗口按住右键拖动即可，8 向手势形成肌肉记忆；不像键盘启动器要先热键、再输入、再回车至少 3 步。
 - **一站式效率面板**：不只是启动器，还内置隐藏窗口、置顶、窗口布局、定时任务、倒计时浮窗、剪贴板历史、截图、程序快速搜索等常用效率功能。
@@ -19,10 +19,10 @@ AutoHotkey v2.0 编写的 Windows 圆形快捷菜单工具：按住鼠标右键�
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本 | 0.31.3（2026-12-17） |
+| 版本 | 0.40.0（2026-12-26） |
 | 作者 | 寻月 |
 | 运行环境 | Windows 10 / 11，AutoHotkey v2.0.19+（32/64 位均可） |
-| 入口 | `TRunnerV0.31.ahk` |
+| 入口 | `TRunnerV0.40.ahk` |
 | 数据目录 | `<脚本目录>\TRunner\` |
 | 手册 | `docs\TRunner使用手册.html`（托盘「帮助」直接打开） |
 
@@ -53,24 +53,28 @@ AutoHotkey v2.0 编写的 Windows 圆形快捷菜单工具：按住鼠标右键�
 2. **倒计时浮窗**（V0.31 / V0.31.1 重做）：桌面九宫格定位，显示范围可选「最近触发的一条 / 指定任务（可多选）/ 全部任务（最多 8 条）」；GDI+ 圆角胶囊宽度随文字自适应、文字居中，背景透明度在全局设置里调（只影响底板，文字不透明）；点击穿透、1 秒刷新、剩余不足 1 分钟变红。
 2.1 **V0.31.1 修复**：开机启动快捷方式直接指向 `TRunnerV0.31.ahk`（不再指向 AutoHotkey64.exe）；一次性任务保存时 `<=` 比较日期字符串报 `Expected a Number but got a String` 改用 `StrCompare` 并校验真实日期；「取消系统关机/重启」说明写入手册第 11 章。
 2.2 **V0.31.2 / V0.31.3 修复**：开机启动改为快捷方式直接用 AutoHotkey64.exe 加载本脚本并清理旧版 HKCU Run 遗留项；修复呼出圆形菜单瞬间上方闪现旧辅助线。
+2.3 **V0.31.4 可观测性**：新增结构化运行日志 `TRunner\logs\trunner.log`（分级 / 缓冲 / 轮转 / 错误镜像）与 500ms 输入看门狗；右键拖动的每个分支、菜单开关、慢操作、未捕获异常都会留痕；若系统卡顿导致"右键抬起"丢失、菜单卡住点不动，看门狗会在约 1 秒内记录现场并自动复位。
+2.4 **V0.40.0 版本升级**：版本号由 V0.31.4 升为 **V0.40.0**，目录与入口脚本更名为 `TRunnerV0.40` / `TRunnerV0.40.ahk`；合并 0.31.4 的日志与看门狗、JSON 解析器布尔字面量修复（`true` / `false` / `null` 不再导致整份 `Settings.json` 加载失败）；关于窗口、使用手册、CHANGELOG 与全部代码注释同步更新。旧版 `TRunnerV0.31` 目录与其 0.31.3 备份 zip 原样保留。
 3. **扇区图标三档**（V0.31）：全局设置里可选小 / 中 / 大（16 / 22 / 28px 上限），仍按环宽和扇区剩余空间自适应。
 4. **配置编辑器「置顶」「置底」**：主列表与菜单项列表都支持一键把条目移到第一位 / 最后一位，其余条目自动顺延并重排编号。
 5. **保存反馈**：保存配置成功在窗口内弹轻提示（含备份文件名），失败才用带 owner 的全局警告框。
 
-**资源占用与体积**：用事件驱动和"一次性定时器"替换了 V0.27 的多处轮询（剪贴板 1s、置顶 200ms、定时任务无轮询），空闲时 CPU 占用接近 0；位图、图标、窗口枚举都加了按需重建与缓存。倒计时浮窗只在勾选时挂一个 1Hz 定时器，关掉即注销。纯脚本实现，不依赖任何运行时；31 个源码文件约 400 KB、含图标整包约 2 MB（不含文档截图）。
+**资源占用与体积**：用事件驱动和"一次性定时器"替换了 V0.27 的多处轮询（剪贴板 1s、置顶 200ms、定时任务无轮询），空闲时 CPU 占用接近 0；位图、图标、窗口枚举都加了按需重建与缓存。倒计时浮窗只在勾选时挂一个 1Hz 定时器，关掉即注销。纯脚本实现，不依赖任何运行时；33 个源码文件约 450 KB、含图标整包约 2 MB（不含文档截图）。
 
 ---
 
 ## 2. 目录结构
 
 ```
-TRunnerV0.31\
-├─ TRunnerV0.31.ahk          入口：只做 #Include 组装 + 启动 + 自检分支
+TRunnerV0.40\
+├─ TRunnerV0.40.ahk          入口：只做 #Include 组装 + 启动 + 自检分支
 ├─ Settings.example.json     脱敏示例配置（复制改名为 Settings.json 使用）
-├─ icons\                    图标资源（.ico，20 个）
+├─ icons\                    图标资源（.ico，21 个）
 ├─ Core\                     与界面无关的基础设施
 │  ├─ Version.ahk            版本与应用信息（唯一版本来源）
 │  ├─ Paths.ahk              数据目录/路径统一入口
+│  ├─ Log.ahk                结构化运行日志（分级、缓冲、轮转、error.log 镜像）
+│  ├─ Diagnostics.ahk        状态快照、输入看门狗、未捕获异常记录
 │  ├─ Json.ahk               JSON 解析与序列化
 │  ├─ GdiPlus.ahk            GDI+ 生命周期、绘制、分层窗口提交
 │  ├─ TimerManager.ahk       定时器集中登记（唯一 SetTimer 出口）
@@ -116,8 +120,9 @@ TRunner\
 ├─ InstalledAppsCache_v2.json   已安装程序缓存
 ├─ Backup\                      配置编辑器保存前的自动备份
 ├─ Screens\                     截图默认保存位置
+├─ logs\trunner.log             运行日志（可按时间线还原一次卡顿/卡死；超 2MB 自动轮转为 trunner.1.log…）
 ├─ selftest.log                 自检结果
-└─ error.log                    启动异常（仅在出错时生成）
+└─ error.log                    仅 ERROR 级别（启动异常、回调异常；与 logs 中的 ERROR 行同步镜像）
 ```
 
 > 旧版的 `PowerTask.json` 已不再使用（V0.31 的电源任务统一存进 `Alerts.json`），目录里遗留的这份文件可以直接删。
@@ -128,9 +133,9 @@ TRunner\
 
 **首次安装**
 
-1. 把整个 `TRunnerV0.31` 目录放到任意位置（例如 `C:\APP\AutoHotkeyScripts\`）。
+1. 把整个 `TRunnerV0.40` 目录放到任意位置（例如 `C:\APP\AutoHotkeyScripts\`）。
 2. 仓库不附带个人 `Settings.json`，首次使用请把 `Settings.example.json` 复制改名为 `Settings.json`（里面是 16 个通用示例扇区，默认两层布局：内环 1~8、外环 9~16，可在配置编辑器里改成自己的）。
-3. 双击 `TRunnerV0.31.ahk` 运行（需已安装 AutoHotkey v2）。
+3. 双击 `TRunnerV0.40.ahk` 运行（需已安装 AutoHotkey v2）。
 4. 托盘菜单 →「关于」→「开机自启」可加入启动项。
 
 **从旧版本升级**
@@ -375,37 +380,78 @@ TRunner\
 脚本支持以下命令行参数，便于升级后快速验证：
 
 ```
-AutoHotkey64.exe TRunnerV0.31.ahk --check       仅加载并做语法校验，立即退出（语法错误返回 2）
-AutoHotkey64.exe TRunnerV0.31.ahk --selftest    运行内置自检，全通过返回 0，结果写入 TRunner\selftest.log
-AutoHotkey64.exe TRunnerV0.31.ahk --demo        弹出一次圆形菜单并截图到 TRunner\Screens\demo.png
-AutoHotkey64.exe TRunnerV0.31.ahk --demo 20     同上，但临时用 20 号字，用来检查放大字号后扇区名是否被裁
-AutoHotkey64.exe TRunnerV0.31.ahk --demo 12 dump  同上，并把每个扇区的字号/可用宽度/折行结果写入 TRunner\layout.log
-AutoHotkey64.exe TRunnerV0.31.ahk --diag        启动异常时不弹窗，只写日志（适合开机自启排错）
-AutoHotkey64.exe TRunnerV0.31.ahk --editoropen  打开配置编辑器与全局设置，把控件数/尺寸写入 TRunner\editor.log
-AutoHotkey64.exe TRunnerV0.31.ahk --profileopen 打开场景方案窗口、新建一套方案（不落盘）并截图，结果写 TRunner\profile.log
-AutoHotkey64.exe TRunnerV0.31.ahk --traytrace   构建托盘菜单，把默认项与 Tooltip 写入 TRunner\tray.log
-AutoHotkey64.exe TRunnerV0.31.ahk --alertui     打开定时任务界面，记录列表状态列与通知窗口可见性
-AutoHotkey64.exe TRunnerV0.31.ahk --alertfire   造一条 1 分钟后触发的任务，实测定时链路（约 100 秒）
-AutoHotkey64.exe TRunnerV0.31.ahk --strongtest  弹一次强提示卡片，记录窗口样式并截图 TRunner\Screens\strongtest.png
-AutoHotkey64.exe TRunnerV0.31.ahk --alertmode hourly|times  不打开界面直接等一次真实触发（复现"启动即调度"）
-AutoHotkey64.exe TRunnerV0.31.ahk --taskui      打开定时任务管理窗与编辑器，各截一张图，结果写 TRunner\taskui.log
-AutoHotkey64.exe TRunnerV0.31.ahk --counttest   逐一定位倒计时浮窗的九个锚点、读扩展样式并截图，结果写 TRunner\count.log
-AutoHotkey64.exe TRunnerV0.31.ahk --countmulti  按全部 / 指定 / 最近一条三种范围渲染倒计时并截图，写 TRunner\countmulti.log
-AutoHotkey64.exe TRunnerV0.31.ahk --toasttest   验证界面内轻提示是否居中显示并截图
-AutoHotkey64.exe TRunnerV0.31.ahk --toastclose  验证通知条悬停出叉、点叉即关，结果写 TRunner\toastclose.log
-AutoHotkey64.exe TRunnerV0.31.ahk --colortest   验证色块取色后真的换色（逐次读像素），结果写 TRunner\color.log
+AutoHotkey64.exe TRunnerV0.40.ahk --check       仅加载并做语法校验，立即退出（语法错误返回 2）
+AutoHotkey64.exe TRunnerV0.40.ahk --selftest    运行内置自检，全通过返回 0，结果写入 TRunner\selftest.log
+AutoHotkey64.exe TRunnerV0.40.ahk --demo        弹出一次圆形菜单并截图到 TRunner\Screens\demo.png
+AutoHotkey64.exe TRunnerV0.40.ahk --demo 20     同上，但临时用 20 号字，用来检查放大字号后扇区名是否被裁
+AutoHotkey64.exe TRunnerV0.40.ahk --demo 12 dump  同上，并把每个扇区的字号/可用宽度/折行结果写入 TRunner\layout.log
+AutoHotkey64.exe TRunnerV0.40.ahk --diag        启动异常时不弹窗，只写日志（适合开机自启排错）
+AutoHotkey64.exe TRunnerV0.40.ahk --editoropen  打开配置编辑器与全局设置，把控件数/尺寸写入 TRunner\editor.log
+AutoHotkey64.exe TRunnerV0.40.ahk --profileopen 打开场景方案窗口、新建一套方案（不落盘）并截图，结果写 TRunner\profile.log
+AutoHotkey64.exe TRunnerV0.40.ahk --traytrace   构建托盘菜单，把默认项与 Tooltip 写入 TRunner\tray.log
+AutoHotkey64.exe TRunnerV0.40.ahk --alertui     打开定时任务界面，记录列表状态列与通知窗口可见性
+AutoHotkey64.exe TRunnerV0.40.ahk --alertfire   造一条 1 分钟后触发的任务，实测定时链路（约 100 秒）
+AutoHotkey64.exe TRunnerV0.40.ahk --strongtest  弹一次强提示卡片，记录窗口样式并截图 TRunner\Screens\strongtest.png
+AutoHotkey64.exe TRunnerV0.40.ahk --alertmode hourly|times  不打开界面直接等一次真实触发（复现"启动即调度"）
+AutoHotkey64.exe TRunnerV0.40.ahk --taskui      打开定时任务管理窗与编辑器，各截一张图，结果写 TRunner\taskui.log
+AutoHotkey64.exe TRunnerV0.40.ahk --counttest   逐一定位倒计时浮窗的九个锚点、读扩展样式并截图，结果写 TRunner\count.log
+AutoHotkey64.exe TRunnerV0.40.ahk --countmulti  按全部 / 指定 / 最近一条三种范围渲染倒计时并截图，写 TRunner\countmulti.log
+AutoHotkey64.exe TRunnerV0.40.ahk --toasttest   验证界面内轻提示是否居中显示并截图
+AutoHotkey64.exe TRunnerV0.40.ahk --toastclose  验证通知条悬停出叉、点叉即关，结果写 TRunner\toastclose.log
+AutoHotkey64.exe TRunnerV0.40.ahk --colortest   验证色块取色后真的换色（逐次读像素），结果写 TRunner\color.log
+AutoHotkey64.exe TRunnerV0.40.ahk --watchdogtest 模拟"右键抬起丢失"的卡死状态，验证看门狗自动复位，结果写 TRunner\watchdog.log
+AutoHotkey64.exe TRunnerV0.40.ahk --log=debug    以 DEBUG（或 trace / info / warn / error）级别写本次会话日志，不改 Settings.json
 ```
 
-- 启动失败会写入 `TRunner\error.log`（含调用栈）。
+- 启动失败会写入 `TRunner\logs\trunner.log` 与 `TRunner\error.log`（含调用栈）。
 - 圆形菜单不出现时：先试 `Win + Alt + F5` 强制刷新，仍无效则托盘「重载脚本」。
-- 内置自检覆盖 JSON、颜色解析、时间解析、四种触发方式的触发点计算、六种动作与旧字段兼容、图标档位、倒计时九宫格、图标路径规范化、环/扇区几何与命中判定（含取消半径 6 项回归用例）等，共 114 项。
+- 内置自检覆盖 JSON、颜色解析、时间解析、四种触发方式的触发点计算、六种动作与旧字段兼容、图标档位、倒计时九宫格、图标路径规范化、环/扇区几何与命中判定（含取消半径 6 项回归用例）、日志级别解析与单行化、JSON 字面量解析等，共 124 项。
+
+### 6.1 运行日志怎么用
+
+日志在 `TRunner\logs\trunner.log`（每行一条，UTF-8）：
+
+```
+2026-12-26 08:13:36.965 @00002250 [WARN ] WATCHDOG  stuck_input_detected held=1000ms state=[dn=1 our=1 ...] phys=(R=0,L=0,...) layers=[my=1 ...]
+2026-12-26 08:13:36.978 @00002265 [WARN ] WATCHDOG  stuck_input_recovered reason=watchdog_stuck elapsed=0ms before=[...] after=[...]
+```
+
+- 字段：`日期 时间.毫秒` `@会话内毫秒` `[级别]` `分类` `事件 key=value…`
+- 级别：`ERROR`（异常/失败）、`WARN`（异常但已自愈：卡顿、卡死复位、残留窗口…）、`INFO`（状态机迁移、热键、菜单开关、配置加载/切换、启动/退出）、`DEBUG`（内部决策、分支细节）、`TRACE`（每帧轮询、定时器启停，量很大，仅排障时用）。
+- 分类：`APP` `CFG` `MOUSE` `HOTKEY` `STATE` `RENDER` `MENU` `ACTION` `PERF` `WATCHDOG` `ALERT` `UI` `MONITOR` `TIMER` `ERROR` `TEST`。
+- 写入策略：默认 300ms 合并一次写盘，WARN / ERROR 立即落盘；ERROR 同时镜像一行到 `TRunner\error.log`；文件超 2MB 自动轮转（`trunner.1.log`…，最多 4 份）。
+- 临时开到 DEBUG / TRACE：命令行加 `--log=debug` / `--log=trace`（也可写在 `Settings.json` 的 `logging.level`，修改后重载脚本生效）：
+
+```json
+"logging": { "level": "info", "maxFileKB": 2048, "keepFiles": 4, "watchdog": true }
+```
+
+- 典型排查：复现问题后按时间顺序看 `trunner.log` 最后 50~100 行：
+  - `rbtn_down` → `rbtn_up` → `rbtn_up_done result=…`：一次右键交互的完整生命周期；`result` 会说明是 `click_forward`（普通单击交还系统）、`cancel_escape_zone`（圆心取消）、`cancel_out_of_range`（松在圆外）、`exec_N`（执行扇区 N）还是 `noop_already_reset`（状态已被提前复位）。
+  - `[WARN ] PERF` 行：`poll_gap gap=xxx ms`、`loop_lag gap=xxx ms` 说明当时主线程被系统卡住；`slow_rbtn_down` / `slow_rbtn_up` / `slow_layers_show` / `slow_guide_layer` 指出慢在哪一步。
+  - `stuck_input_detected` 行记录卡死当时的全部状态位、物理键状态、图层可见性、前台窗口与轮询年龄；它后面紧跟 `stuck_input_recovered` 表示看门狗已自动复位。
+  - `rbtn_down_leftover flags=…`：上一轮交互漏了复位，说明发生过异常路径；ESC / 看门狗等提前复位过状态时，松手后 `rbtn_up_done` 的 `result` 为 `noop_already_reset`。
+
+### 6.2 输入看门狗（卡顿导致菜单卡住 / 点击失灵）
+
+每 500ms 只读状态检查一次，空闲时 CPU 开销可忽略：
+
+| 日志事件 | 含义 | 自动处理 |
+| --- | --- | --- |
+| `stuck_input_detected` → `stuck_input_recovered` | 物理右键已松开 ≥800ms，脚本却仍处于拖动中/菜单可见（右键抬起被卡顿吞掉） | 清空状态机、隐藏残留图层、补发一次右键 up，弹通知条「输入状态已自动复位」；之后下一次点击直接可用 |
+| `orphan_overlay_visible` → `orphan_overlay_hidden` | 状态已复位，四层分层窗口却还显示在屏幕上 | 隐藏全部图层 |
+| `overlay_style_lost` | 可见图层丢了 `WS_EX_TRANSPARENT`（鼠标点击会被 500×500 图层吃掉） | 立即补回点击穿透样式 |
+| `poll_timer_missing` | 交互进行中鼠标轮询定时器不在了 | 重新挂上 `CheckMouseMove` |
+| `loop_lag` | 看门狗两次执行间隔 > 800ms | 仅记录（说明系统资源被抢占或脚本内有慢操作） |
+
+热键模式（`Win+Alt+空格` 打开的菜单本来就不按键）与扇区动作/弹出菜单阻塞期间不参与"卡死"判定，不会误报。
 
 ---
 
 ## 7. 性能与资源占用
 
 - **占用资源少**：事件驱动、集中式一次性定时器、缓存与按需重绘，空闲时 CPU 接近 0；内存有明确上限。
-- **体积小**：纯 AutoHotkey v2 脚本，无 Electron / Python / .NET 运行时；源码约 400 KB，含图标整包约 2 MB（不含文档截图）。
+- **体积小**：纯 AutoHotkey v2 脚本，无 Electron / Python / .NET 运行时；源码约 450 KB，含图标整包约 2 MB（不含文档截图）。
 - **高度可定制**：1~3 层扇区自动布局，图标小/中/大三档，字号、配色、透明度、半径、辅助线、场景方案全部可调。
 
 V0.28 起围绕"空闲时几乎不耗资源"的具体做法：
@@ -425,7 +471,7 @@ V0.28 起围绕"空闲时几乎不耗资源"的具体做法：
 
 内存上限：隐藏窗口 50 个、剪贴板历史 30 条 × 4000 字符、程序列表图标分帧加载，不会因长时间运行持续增长。
 
-**体积实测**：31 个 `.ahk` 源码约 408 KB，20 个图标约 1.38 MB，整包约 2 MB（不含 `docs/images` 截图）；只需要 AutoHotkey v2，没有额外运行时依赖。
+**体积实测**：33 个 `.ahk` 源码约 451 KB，21 个图标约 1.4 MB，整包约 2 MB（不含 `docs/images` 截图）；只需要 AutoHotkey v2，没有额外运行时依赖。
 
 ---
 
@@ -511,6 +557,17 @@ V0.31 是在 V0.29 副本上做的增量版本（V0.30 目录原样保留）。
 | 自检 | 94 项 | **114 项**（图标档位、动作与旧字段兼容、一次性触发、时刻解析、倒计时九宫格等 20 条） |
 
 新增诊断参数：`--taskui`（打开管理窗 + 编辑器并截图，写 `taskui.log`）、`--counttest`（九宫格逐一定位 + 窗口扩展样式 + 截图，写 `count.log`）。
+
+### 8.7 V0.40 的变化
+
+| 项目 | V0.31.4 | V0.40.0 |
+| --- | --- | --- |
+| 版本 / 名称 | 0.31.4，`TRunnerV0.31` / `TRunnerV0.31.ahk` | **0.40.0**，`TRunnerV0.40` / `TRunnerV0.40.ahk` |
+| 运行日志 | 结构化五级日志 `TRunner\logs\trunner.log`（轮转 / 错误镜像 / `--log=` 覆盖）、`logging` 配置段 | 随版本保留（同 0.31.4） |
+| 输入看门狗 | 每 500ms 巡检，卡死自动复位 + `--watchdogtest` 自测 | 随版本保留（同 0.31.4） |
+| JSON 解析 | `true` / `false` / `null` 字面量触发 `Expected a Number but got a String` | **修复**：数字起始判定改字符白名单，补 3 条自检 |
+| 关于 / 手册 / 变更 | — | 关于窗口、使用手册、README、CHANGELOG 与全部代码注释同步到 V0.40.0 |
+| 自检 | 121 项 | **124 项** |
 
 ---
 

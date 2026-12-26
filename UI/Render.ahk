@@ -569,9 +569,12 @@ SetLayeredWindowsTopmost(enable := true) {
 SetLayeredWindowPosition(x, y, showLayers := false) {
     global MyGui, ContentGui, GuideGui, HighlightGui, W, H
 
-    if !IsObject(MyGui)
+    if !IsObject(MyGui) {
+        LogWarn("RENDER", "layers_position_skip reason=no_menugui show=" (showLayers ? 1 : 0))
         return
+    }
 
+    t0 := A_TickCount
     if showLayers {
         MyGui.Show("x" x " y" y " w" W " h" H " NoActivate")
         if IsObject(ContentGui)
@@ -602,6 +605,15 @@ SetLayeredWindowPosition(x, y, showLayers := false) {
         if IsObject(g)
             ApplyLayeredClickThroughStyles(g.Hwnd)
     }
+
+    el := A_TickCount - t0
+    if showLayers {
+        LogInfo("RENDER", "layers_show pos=" x "," y " size=" W "x" H " elapsed=" el "ms")
+        if (el > 150)
+            LogWarn("PERF", "slow_layers_show elapsed=" el "ms state=[" TRStateStr() "]")
+    } else {
+        LogDebug("RENDER", "layers_hide elapsed=" el "ms")
+    }
 }
 
 ApplyMenuBitmaps() {
@@ -631,6 +643,7 @@ UpdateHighlightLayer() {
         try HighlightGui.Hide()
         return
     }
+    t0 := A_TickCount
     if !RebuildHighlightBitmap()
         return
     UpdateLayeredWindowEx(HighlightGui.Hwnd, hBmpHighlight, W, H, 255, true)
@@ -638,6 +651,10 @@ UpdateHighlightLayer() {
     ; 高亮层保持在内容层之上
     try DllCall("SetWindowPos", "Ptr", HighlightGui.Hwnd, "Ptr", -1,
         "Int", 0, "Int", 0, "Int", 0, "Int", 0, "UInt", 0x0013)
+    el := A_TickCount - t0
+    if (el > 120)
+        LogWarn("PERF", "slow_highlight_layer elapsed=" el "ms sector=" HighlightedSector
+            . " state=[" TRStateStr() "]")
 }
 
 ResetHighlightState() {
@@ -683,6 +700,7 @@ RebuildGuideBitmap(dx, dy) {
     if (bw < 1 || bh < 1)
         return false
 
+    tBuild := A_TickCount
     if hBmpGuide {
         try DllCall("DeleteObject", "Ptr", hBmpGuide)
         hBmpGuide := 0
@@ -706,6 +724,10 @@ RebuildGuideBitmap(dx, dy) {
     UpdateLayeredWindowEx(GuideGui.Hwnd, hBmpGuide, bw, bh, 255, true,
         startMouseX - CX + left, startMouseY - CY + top)
     GuideGui.Show("NA")
+    el := A_TickCount - tBuild
+    if (el > 80)
+        LogWarn("PERF", "slow_guide_layer elapsed=" el "ms bmp=" bw "x" bh " offset=" dx "," dy
+            . " state=[" TRStateStr() "]")
     return true
 }
 
@@ -727,10 +749,13 @@ HideGuideLine() {
 RefreshMenuVisuals(forceStatic := false, forceContent := false) {
     global MenuVisualReady, StaticVisualSignature, ContentVisualSignature, LayoutSignature
     global MyGui, ContentGui, GuideGui, HighlightGui, W, H, isMenuVisible
-    global hBmpBase, hBmpContent
+    global hBmpBase, hBmpContent, TotalSectors
 
-    if !InitGDIPlus()
+    t0 := A_TickCount
+    if !InitGDIPlus() {
+        LogError("RENDER", "visuals_refresh_failed reason=gdiplus_init")
         return false
+    }
 
     layoutSig := GetLayoutSignature()
     staticSig := GetStaticVisualSignature()
@@ -738,8 +763,10 @@ RefreshMenuVisuals(forceStatic := false, forceContent := false) {
 
     needLayout := (!MenuVisualReady || layoutSig != LayoutSignature)
     if needLayout {
-        if !RecalculateMenuLayout()
+        if !RecalculateMenuLayout() {
+            LogError("RENDER", "visuals_refresh_failed reason=layout sectors=" TotalSectors)
             return false
+        }
         layoutSig := GetLayoutSignature()
     }
     needStatic := forceStatic || needLayout || staticSig != StaticVisualSignature || !hBmpBase
@@ -758,10 +785,14 @@ RefreshMenuVisuals(forceStatic := false, forceContent := false) {
     if !IsObject(HighlightGui)
         HighlightGui := CreateLayeredGui()
 
-    if (needStatic && !RebuildStaticBitmap())
+    if (needStatic && !RebuildStaticBitmap()) {
+        LogError("RENDER", "visuals_refresh_failed reason=static_bitmap size=" W "x" H)
         return false
-    if (needContent && !RebuildContentBitmap())
+    }
+    if (needContent && !RebuildContentBitmap()) {
+        LogError("RENDER", "visuals_refresh_failed reason=content_bitmap size=" W "x" H)
         return false
+    }
 
     if isMenuVisible {
         ApplyMenuBitmaps()
@@ -779,6 +810,13 @@ RefreshMenuVisuals(forceStatic := false, forceContent := false) {
     StaticVisualSignature := staticSig
     ContentVisualSignature := contentSig
     MenuVisualReady := true
+
+    el := A_TickCount - t0
+    LogDebug("RENDER", "visuals_refreshed layout=" (needLayout ? 1 : 0) " static=" (needStatic ? 1 : 0)
+        . " content=" (needContent ? 1 : 0) " menuVisible=" (isMenuVisible ? 1 : 0) " elapsed=" el "ms")
+    if (el > 200)
+        LogWarn("PERF", "slow_visuals_refresh elapsed=" el "ms forceStatic=" (forceStatic ? 1 : 0)
+            . " forceContent=" (forceContent ? 1 : 0) " state=[" TRStateStr() "]")
     return true
 }
 

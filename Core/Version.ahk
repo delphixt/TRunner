@@ -6,10 +6,10 @@
 AppName := "TRunner"
 AppSourceUrl := "https://github.com/delphixt/TRunner"
 AppVersionMajor := 0
-AppVersionMinor := 31
-AppVersionPatch := 3
+AppVersionMinor := 40
+AppVersionPatch := 0
 AppVersion := AppVersionMajor "." AppVersionMinor "." AppVersionPatch
-AppUpdateDate := "2026-12-17"
+AppUpdateDate := "2026-12-26"
 AppAuthor := "寻月"
 AppCopyright := "Copyright © 2026 " AppAuthor "，保留所有权利。"
 AppTagline := "右键一拖，圆形直达"

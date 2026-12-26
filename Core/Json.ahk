@@ -5,6 +5,8 @@
 ;   1. _Quote 补齐 0x00-0x1F 控制字符转义（否则生成非法 JSON）
 ;   2. 增加递归深度上限，避免异常配置导致栈溢出
 ;   3. 数字解析失败时抛出明确错误，不再静默返回 0
+;   4. 数字起始判定改用 InStr 白名单，修复 true / false / null 字面量被误判为数字
+;      （AHK v2 对非数字字符串用 >= / <= 比较会抛 "Expected a Number but got a String"）
 ; ============================================================
 
 class Json {
@@ -33,7 +35,7 @@ class Json {
             return Json._ParseArray(&pos, str, depth)
         if (ch = '"')
             return Json._ParseString(&pos, str)
-        if (ch = "-" || (ch >= "0" && ch <= "9"))
+        if (ch = "-" || InStr("0123456789", ch))
             return Json._ParseNumber(&pos, str)
         if (SubStr(str, pos, 4) = "true") {
             pos += 4

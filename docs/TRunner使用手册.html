@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRunner 0.31 使用手册</title>
+<title>TRunner 0.40 使用手册</title>
 <style>
   :root{
     --bg:#f6f7f9; --card:#fff; --ink:#1f2328; --muted:#5b6570;
@@ -82,7 +82,7 @@
 <header class="hero">
   <h1>TRunner 使用手册</h1>
   <p>右键一拖，圆形直达 —— 基于 AutoHotkey v2 的圆形快捷菜单与效率工具箱。</p>
-  <p>本手册对应 <strong>V0.31.0</strong>（2026-12-15）。随包放在 <code>docs\TRunner使用手册.html</code>，托盘菜单「帮助」直接打开本文件。</p>
+  <p>本手册对应 <strong>V0.40.0</strong>（2026-12-26）。随包放在 <code>docs\TRunner使用手册.html</code>，托盘菜单「帮助」直接打开本文件。</p>
   <div class="meta">作者：寻月　·　运行环境：Windows + AutoHotkey v2.0（64 位优先）　·　绿色便携，不写注册表</div>
 </header>
 
@@ -113,7 +113,7 @@
   <h2>1. 快速开始</h2>
   <h3>1.1 运行</h3>
   <ol>
-    <li>双击 <code>TRunnerV0.31.ahk</code>（系统需已安装 AutoHotkey v2.0；绿色版直接用同目录的 <code>AutoHotkey64.exe</code> 打开脚本）。</li>
+    <li>双击 <code>TRunnerV0.40.ahk</code>（系统需已安装 AutoHotkey v2.0；绿色版直接用同目录的 <code>AutoHotkey64.exe</code> 打开脚本）。</li>
     <li>启动后托盘出现图标，右键拖动即可呼出圆形菜单。</li>
     <li>首次运行会在脚本目录自动建立 <code>TRunner\</code> 数据目录（缓存、备份、截图、日志都在这里）。</li>
   </ol>
@@ -132,7 +132,7 @@
   <h3>1.3 开机启动</h3>
   <p>托盘菜单 →「开机启动」勾选即可（写入当前用户的启动项 <code>TRunner.lnk</code>，不需要管理员权限）。Tooltip 会显示「开机启动：已启用」。</p>
   <ul>
-    <li>V0.31.2 起，快捷方式<strong>由 <code>AutoHotkey64.exe</code> 直接加载脚本</strong>（参数为 <code>"TRunnerV0.31.ahk"</code>，工作目录为脚本目录，图标与说明仍取脚本自身），不再依赖 <code>.ahk</code> 文件关联与 AutoHotkeyUX 启动器中转，避免开机登录早期关联链未就绪导致静默不启动。</li>
+    <li>V0.31.2 起，快捷方式<strong>由 <code>AutoHotkey64.exe</code> 直接加载脚本</strong>（参数为 <code>"TRunnerV0.40.ahk"</code>，工作目录为脚本目录，图标与说明仍取脚本自身），不再依赖 <code>.ahk</code> 文件关联与 AutoHotkeyUX 启动器中转，避免开机登录早期关联链未就绪导致静默不启动。</li>
     <li>启用/取消「开机启动」时会自动清理旧版（V0.26 等）遗留在注册表 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> 的 <code>TRunner</code> 启动项，避免新旧版本并存。</li>
     <li>启动时会在 <code>TRunner\startup.log</code> 追加一行时间、进程号与解释器路径；下次开机后打开它即可确认 TRunner 是否被系统拉起。</li>
     <li>取消勾选会删除该快捷方式；从旧版本升级的用户，请取消再重新勾选一次「开机启动」，让快捷方式重建为新格式。</li>
@@ -464,7 +464,7 @@
   <h2>13. 资源占用</h2>
   <ul>
     <li><strong>占用资源少：</strong>事件驱动、集中式一次性定时器、缓存与按需重绘，空闲时 CPU 接近 0；隐藏窗口、剪贴板历史与程序图标均有上限或分帧加载。</li>
-    <li><strong>体积小：</strong>纯 AutoHotkey v2 脚本，无 Electron / Python / .NET 运行时；31 个源码文件约 400 KB，20 个图标约 1.38 MB，整包约 2 MB（不含 docs/images 截图）。</li>
+    <li><strong>体积小：</strong>纯 AutoHotkey v2 脚本，无 Electron / Python / .NET 运行时；33 个源码文件约 451 KB，21 个图标约 1.4 MB，整包约 2 MB（不含 docs/images 截图）。</li>
     <li><strong>高度可定制：</strong>扇区数量自动 1~3 层布局，图标小/中/大三档，字号、配色、透明度、半径、辅助线、场景方案均可调。</li>
     <li>拖动辅助线只绘制"线段包围盒"大小的位图（约 6 KB），位移小于 3 像素不重绘，不再每帧重建 500×500 位图。</li>
     <li>四层窗口的透明区域本身即可点击穿透，没有全局 <code>WM_NCHITTEST</code> 钩子。</li>
@@ -478,10 +478,10 @@
 <section id="s14">
   <h2>14. 常见问题</h2>
   <h3>Q：右键拖不出菜单？</h3>
-  <p>先托盘 →「刷新UI」（<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>F5</kbd>）；仍不行检查 <code>Settings.json</code> 语法，或看 <code>TRunner\error.log</code>。</p>
+  <p>先托盘 →「刷新UI」（<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>F5</kbd>）；仍不行检查 <code>Settings.json</code> 语法，或看 <code>TRunner\error.log</code> 与 <code>TRunner\logs\trunner.log</code>（搜 <code>rbtn_down</code> / <code>rbtn_up_done</code> 看按下和松开走到了哪个 result）。</p>
 
   <h3>Q：系统右键菜单没了？</h3>
-  <p>普通单击（移动 ≤5 像素）会自动转发给系统，行为与原生一致；异常时刷新 UI。</p>
+  <p>普通单击（移动 ≤5 像素）会自动转发给系统，行为与原生一致；异常时刷新 UI。V0.31.4 起，若因系统卡顿导致左右键、Esc 全部失灵，看门狗会在约 1 秒内自动补发松开并复位状态（右下角提示「输入状态已自动复位」），详情见 <code>TRunner\logs\trunner.log</code> 的 <code>stuck_input_detected</code> 行。</p>
 
   <h3>Q：改了配置没生效？</h3>
   <p>编辑器保存会自动热应用；手工改文件后 2 秒内自动重载。若改的是热键，按托盘「重载脚本」。</p>
@@ -493,7 +493,7 @@
   <p>1–8 单环、9–16 双环、17 以上三环；建议单环不超过 8 个，名称控制在 8 字以内。</p>
 
   <h3>Q：数据文件在哪？</h3>
-  <p>全部在脚本目录 <code>TRunner\</code>：<code>Alerts.json</code>（定时任务 + 倒计时位置）、<code>InstalledAppsCache_v2.json</code>、<code>Backup\</code>、<code>Screens\</code>、<code>error.log</code>。旧版遗留的 <code>PowerTask.json</code> 已不再使用，可以直接删。</p>
+  <p>全部在脚本目录 <code>TRunner\</code>：<code>Alerts.json</code>（定时任务 + 倒计时位置）、<code>InstalledAppsCache_v2.json</code>、<code>Backup\</code>、<code>Screens\</code>、<code>logs\trunner.log</code>（及轮转文件）、<code>error.log</code>。旧版遗留的 <code>PowerTask.json</code> 已不再使用，可以直接删。</p>
 
   <h3>Q：倒计时浮窗看不见 / 挡了别的东西？</h3>
   <p>它只在「定时任务」里勾了「显示倒计时」<strong>且总开关打开、所选范围里存在待触发任务</strong>时才出现。挡住内容就换个九宫格位置（右下角会和通知条自动让位），或在「全局设置 → 倒计时背景透明度」调低不透明度（0 只剩文字）；不想看就取消勾选。它本身点击穿透，不会挡住下面窗口的点击。显示范围（最近一条 / 指定任务 / 全部任务）也在同一个窗口的「倒计时显示」下拉里切换。</p>
@@ -512,16 +512,20 @@
   <h2>15. 故障排查</h2>
   <h3>15.1 日志位置</h3>
   <ul>
-    <li><code>TRunner\error.log</code>：启动失败、热键注册失败、回调异常。</li>
+    <li><code>TRunner\logs\trunner.log</code>：结构化运行日志（V0.31.4 新增）。单行格式 <code>时间 @运行毫秒 [级别] 分类  message k=v</code>，记录启动各阶段、托盘动作、右键按下/松开、菜单弹出、扇区执行、轮询卡顿、窗口显示耗时等。默认 <code>info</code> 级别，单文件 2 MB 自动轮转为 <code>trunner.1.log … trunner.4.log</code>（共保留 4 份）。</li>
+    <li><code>TRunner\error.log</code>：<code>ERROR</code> 级摘要（启动失败、热键注册失败、回调异常、扇区执行失败），和 <code>trunner.log</code> 里的 ERROR 行同步写入。</li>
     <li><code>TRunner\selftest.log</code>：内置自检结果。</li>
   </ul>
+  <p>日志级别可在命令行临时覆盖：<code>--log=warn</code> / <code>--log=info</code> / <code>--log=debug</code> / <code>--log=trace</code> / <code>--log=off</code>（命令行优先于配置）；长期配置写在 <code>Settings.json</code> 的 <code>logging</code> 段：<code>{"level":"info","maxFileKB":2048,"keepFiles":4,"watchdog":true}</code>。</p>
 
   <h3>15.2 命令行诊断参数</h3>
   <table>
     <thead><tr><th>参数</th><th>作用</th></tr></thead>
     <tbody>
       <tr><td><code>--check</code></td><td>只加载脚本做语法校验，退出码 0 = 通过</td></tr>
-      <tr><td><code>--selftest</code></td><td>跑内置自检（当前 114 项），结果写 <code>TRunner\selftest.log</code></td></tr>
+      <tr><td><code>--selftest</code></td><td>跑内置自检（当前 124 项），结果写 <code>TRunner\selftest.log</code></td></tr>
+      <tr><td><code>--log=LEVEL</code></td><td>临时指定日志级别（<code>off/error/warn/info/debug/trace</code>），覆盖 <code>Settings.json</code> 的 <code>logging.level</code>（V0.31.4 新增）</td></tr>
+      <tr><td><code>--watchdogtest</code></td><td>看门狗自测：人为置位右键拖动状态，验证约 1 秒内被自动复位，结果写 <code>TRunner\watchdog.log</code>（V0.31.4 新增）</td></tr>
       <tr><td><code>--diag</code></td><td>启动失败时不弹错误框，只写日志</td></tr>
       <tr><td><code>--demo N</code></td><td>弹一次圆形菜单并截图（N 为字号，如 <code>--demo 20</code>）</td></tr>
       <tr><td><code>--editoropen</code></td><td>打开配置编辑器与全局设置，记录控件数与尺寸</td></tr>
@@ -536,16 +540,46 @@
     </tbody>
   </table>
 
-  <h3>15.3 反馈问题时请附上</h3>
+  <h3>15.3 运行日志与输入看门狗</h3>
+  <p>V0.31.4 起内置轻量看门狗（每 500 ms 检查一次），用于处理「右键拖动时系统卡顿 → 菜单弹出 → 左右键和 Esc 全部失灵」这类状态机卡死：</p>
+  <table>
+    <thead><tr><th>看门狗事件</th><th>自动动作</th></tr></thead>
+    <tbody>
+      <tr><td>右键拖动标志仍活跃，但物理上右键、左键都已松开 ≥ 800 ms（<code>stuck_input_detected</code>）</td><td>记录 WARN 状态快照 → 补发 <code>{RButton up}</code>/<code>{LButton up}</code> → 复位右键状态机、隐藏所有分层窗口 → 右下角提示「输入状态已自动复位」（<code>stuck_input_recovered</code>）</td></tr>
+      <tr><td>菜单已隐藏但分层窗口仍可见（<code>orphan_overlay_visible</code>）</td><td>隐藏全部分层菜单窗，防止透明样式异常的 500×500 窗口吞掉鼠标点击</td></tr>
+      <tr><td>菜单可见但分层窗透明/穿透样式丢失（<code>overlay_style_lost</code>）</td><td>重新应用 <code>WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE</code></td></tr>
+      <tr><td>鼠标轮询定时器丢失（<code>poll_timer_missing</code>）</td><td>重新注册 <code>CheckMouseMove</code> 定时器</td></tr>
+      <tr><td>看门狗自身节拍延迟 &gt; 800 ms（<code>loop_lag</code>）</td><td>仅记录 WARN（说明系统当时被占用）</td></tr>
+    </tbody>
+  </table>
+  <p>弹窗菜单 / 动作执行期间（可能出现阻塞的提示框）以及热键菜单模式不参与「卡死」判定，避免误触发。看门狗可通过 <code>Settings.json</code> 的 <code>logging.watchdog</code> 设为 <code>false</code> 关闭。</p>
+  <p>遇到「点击失灵」时请先看 <code>TRunner\logs\trunner.log</code> 末尾：搜索 <code>stuck_input_detected</code>、<code>stuck_input_recovered</code>、<code>reset reason=</code>、<code>rbtn_up_done</code>、<code>slow_</code>、<code>poll_gap</code> 等关键字；排查交互过程可用 <code>--log=debug</code> 重启一次以拿到更细的 <code>rbtn_down</code> / <code>menu_open</code> / <code>sector_begin</code> 记录。</p>
+
+  <h3>15.4 反馈问题时请附上</h3>
   <ol>
+    <li><code>TRunner\logs\trunner.log</code> 最后 80~100 行（含 <code>session_start</code> 与出错时刻的 <code>WARN/ERROR</code> 行）</li>
     <li><code>TRunner\error.log</code> 最后 30 行</li>
     <li><code>--selftest</code> 的输出（<code>TRunner\selftest.log</code>）</li>
-    <li>问题复现步骤（哪个热键、哪个窗口、什么现象）</li>
+    <li>问题复现步骤（哪个热键、哪个窗口、什么现象，是否发生在系统卡顿之后）</li>
   </ol>
 </section>
 
 <section id="s16">
   <h2>16. 版本变更</h2>
+  <h3>V0.40.0（2026-12-26）</h3>
+  <ul>
+    <li><strong>版本升级</strong>：版本号由 0.31.4 升为 <strong>0.40.0</strong>，目录更名 <code>TRunnerV0.40</code>，入口脚本更名 <code>TRunnerV0.40.ahk</code>；旧版 <code>TRunnerV0.31</code> 目录与 0.31.3 备份 zip 原样保留。</li>
+    <li>随版本包含 0.31.4 的全部内容：结构化运行日志与输入看门狗（见 15.1 ~ 15.3），以及 JSON 解析器对 <code>true</code> / <code>false</code> / <code>null</code> 字面量的修复。</li>
+    <li>关于窗口、本手册、README、CHANGELOG 与代码注释同步更新到 V0.40.0；内置自检 124 项。</li>
+  </ul>
+  <h3>V0.31.4（2026-12-26）</h3>
+  <ul>
+    <li><strong>结构化运行日志</strong>：新增 <code>Core\Log.ahk</code>，日志写 <code>TRunner\logs\trunner.log</code>，五级（<code>error/warn/info/debug/trace</code>），默认 <code>info</code>；单行格式带毫秒时间戳、运行毫秒、级别、分类、键值字段；300 ms 合并写入，<code>WARN/ERROR</code> 立即落盘，<code>ERROR</code> 同步镜像到 <code>TRunner\error.log</code>；2 MB 轮转、保留 4 份；<code>--log=LEVEL</code> 可临时覆盖，<code>Settings.json</code> 的 <code>logging</code> 段可长期配置。</li>
+    <li><strong>输入看门狗</strong>：每 500 ms 检查右键状态机与分层窗口；物理键已松开但拖动标志未复位 ≥ 800 ms 时自动补发按键松开、复位状态、隐藏菜单并提示；同时兜底孤立浮层、透明样式丢失、轮询定时器丢失。可用 <code>logging.watchdog=false</code> 关闭，<code>--watchdogtest</code> 可自测。</li>
+    <li><strong>全链路埋点</strong>：启动各阶段、右键按下/松开（含耗时、移动距离、结果分类）、菜单弹出、扇区执行、轮询间隔、分层窗口显示与视觉刷新、配置热重载/场景切换、定时任务触发、退出清理等均写入日志；异常处理（<code>OnError</code> 与各处 <code>catch</code>）不再静默，写入带上下文的 ERROR 行。</li>
+    <li>内置自检 114 → 124 项（日志级别解析、单行格式与换行/制表符清理、超长截断、JSON 字面量）。</li>
+    <li><strong>修复</strong>：JSON 解析器遇到 <code>true</code> / <code>false</code> / <code>null</code> 字面量会抛 <code>Expected a Number but got a String</code> 导致整份 <code>Settings.json</code> 加载失败（数字起始判断改为字符白名单）。</li>
+  </ul>
   <h3>V0.31.3（2026-12-17）</h3>
   <ul>
     <li><strong>修复呼出圆菜单瞬间闪一下辅助线</strong>：辅助线层不再在圆菜单显示时提前 Show 上一次拖动残留的分层表面，改为等新辅助线位图与位置更新完成后再显示。</li>
@@ -593,19 +627,19 @@
 
 <section id="s17">
   <h2>17. 目录结构与许可</h2>
-  <pre><code>TRunnerV0.31.ahk          入口（只做 #Include 与启动）
-Core\                     版本、路径、JSON、GDI+、定时器、电源、图标、配置、菜单构建、自检
+  <pre><code>TRunnerV0.40.ahk          入口（只做 #Include 与启动）
+Core\                     版本、路径、JSON、GDI+、定时器、电源、图标、配置、菜单构建、自检、日志（Log.ahk）、诊断与看门狗（Diagnostics.ahk）
 UI\                       通知条、渲染（四层分层窗口）、输入（右键状态机与热键）
 Tray\                     托盘菜单与启动流程
 Editor\                   配置编辑器、场景方案编辑器
 Features\                 功能模块（Apps / Windows / Screen / Clipboard / Hardware / Power / Audio / Alert）
 docs\                     使用手册（本文档）、CHANGELOG、代码审查报告
 icons\                    自定义图标
-TRunner\                  运行期数据（缓存 / 备份 / 截图 / 日志），可整体删除重建</code></pre>
+TRunner\                  运行期数据（缓存 / 备份 / 截图 / 日志 logs\trunner.log，可整体删除重建）</code></pre>
   <p>个人自用工具，可自由修改分发。修改后请保留作者与版本信息；二次分发请一并带上本手册。</p>
 </section>
 
-<footer>TRunner V0.31.0 · 使用手册 · 2026-12-15 · 作者 寻月</footer>
+<footer>TRunner V0.40.0 · 使用手册 · 2026-12-26 · 作者 寻月</footer>
 </main>
 </div>
 </body>

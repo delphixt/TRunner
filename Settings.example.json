@@ -196,5 +196,11 @@
   "hiddenWindowHotkey": "^!h",
   "iconIndexBase": 0,
   "showMenuIcon": 1,
-  "showSectorIcon": 1
+  "showSectorIcon": 1,
+  "logging": {
+    "level": "info",
+    "maxFileKB": 2048,
+    "keepFiles": 4,
+    "watchdog": true
+  }
 }

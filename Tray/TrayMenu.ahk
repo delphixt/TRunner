@@ -204,6 +204,7 @@ UpdateTrayStatus() {
 ; ------------------------------------------------------------
 ToggleSuspend(*) {
     Suspend(!A_IsSuspended)
+    LogInfo("APP", "suspend_toggle suspended=" (A_IsSuspended ? 1 : 0))
     UpdateTrayStatus()
     ShowAppNotify(AppName, A_IsSuspended ? "脚本已暂停，热键暂时无效" : "脚本已恢复", "info")
 }
@@ -211,7 +212,8 @@ ToggleSuspend(*) {
 ToggleMouseMonitor(*) {
     global MouseMonitorPaused
     MouseMonitorPaused := !MouseMonitorPaused
-    try ResetMouseInteractionState(true)
+    LogInfo("APP", "mouse_monitor_toggle paused=" (MouseMonitorPaused ? 1 : 0))
+    try ResetMouseInteractionState(true, "toggle_mouse_monitor")
     ShowAppNotify(AppName, MouseMonitorPaused ? "鼠标监控已暂停" : "鼠标监控已启用",
         MouseMonitorPaused ? "info" : "ok")
     UpdateTrayStatus()
@@ -366,37 +368,56 @@ ToggleStartup(*) {
 StartTRunner() {
     global StartupComplete, AppName, AppVersion
 
+    tStart := A_TickCount
     SetWorkingDir(A_ScriptDir)
     A_IconTip := AppName " " AppVersion
 
-    ; 启动留痕：下次开机后看 TRunner\startup.log 即可确认是否真的被拉起
+    ; 启动留痕（兼容旧行为：下次开机后看 TRunner\startup.log 即可确认是否真的被拉起）
     try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") "  启动 pid=" DllCall("GetCurrentProcessId", "UInt")
         . " 解释器=" A_AhkPath " 参数=" (A_Args.Length ? String(A_Args[1]) : "无") "`n",
         TRStatePath("startup.log"), "UTF-8")
 
+    ; 结构化运行日志 + 未捕获异常记录（尽早初始化，后面每一步都有时间戳）
+    Log.Init("info")
+    OnError(TROnError)
+    LogInfo("APP", "startup_begin version=" AppVersion " args=" A_Args.Length
+        . " mode=" (TRModeArg() = "" ? "normal" : TRModeArg()))
+
     if !InitGDIPlus() {
+        LogError("APP", "gdiplus_init_failed abort")
+        Log.Shutdown("gdiplus_init_failed")
         MsgBox("GDI+ 初始化失败，程序无法绘制圆形菜单。", AppName " " AppVersion, "IconX")
         ExitApp()
     }
+    LogDebug("APP", "gdiplus_ready elapsed=" (A_TickCount - tStart) "ms")
 
-    if !LoadConfig(false)
+    if !LoadConfig(false) {
+        ; LoadConfig 非重载模式已自行弹窗并 ExitApp，这里只是兜底
+        LogError("APP", "config_load_failed abort")
+        Log.Shutdown("config_load_failed")
         return
+    }
 
     RegisterAllFeatures()
+    LogDebug("APP", "features_registered elapsed=" (A_TickCount - tStart) "ms")
     GetCurrentProfileSectors()
+    LogInfo("CFG", "profile_initial name=" (CurrentProfile = "" ? "默认" : CurrentProfile)
+        . " sectors=" TotalSectors)
 
     if !BuildMenuGUI(true, true) {
+        LogError("APP", "menu_gui_build_failed abort")
+        Log.Shutdown("menu_gui_build_failed")
         MsgBox("圆形菜单视觉层初始化失败。`n请检查 Settings.json 的 appearance 配置。",
             AppName " " AppVersion, "IconX")
         ExitApp()
     }
+    LogDebug("APP", "menu_gui_built elapsed=" (A_TickCount - tStart) "ms")
 
     ; 托盘初始化失败也必须继续，否则 StartupComplete 不会置位，
     ; #HotIf 会永久关掉右键拖动。失败时写日志，便于排查。
     try BuildTrayMenu()
     catch as e {
-        try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") " 托盘菜单构建失败："
-            . e.Message "`n" e.Stack "`n", TRStatePath("error.log"), "UTF-8")
+        LogErrorExc("APP", "tray_build_failed", e)
     }
 
     OnExit(CleanupMainResources)
@@ -406,10 +427,15 @@ StartTRunner() {
     InitializeTimedAlertFeature()
     AlertRebuild()
     AlertReschedule()
+    LogDebug("APP", "alerts_ready elapsed=" (A_TickCount - tStart) "ms")
 
-    try ResetMouseInteractionState(true)
+    try ResetMouseInteractionState(true, "startup")
 
     StartupComplete := true
+    ; 输入看门狗：监控事件循环卡顿 / 右键抬起丢失 / 残留分层窗口
+    Watchdog.Start()
+    LogInfo("APP", "startup_complete total=" (A_TickCount - tStart) "ms"
+        . " loglevel=" Log.LevelName() " watchdog=" (Watchdog.Running ? 1 : 0))
     try UpdateTrayStatus()
 
     ShowAppNotify(AppName " 已启动",

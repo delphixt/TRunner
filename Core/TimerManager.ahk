@@ -14,6 +14,7 @@ class TimerManager {
         TimerManager.Items[name] := callback
         TimerManager.Periods[name] := period
         SetTimer(callback, period)
+        LogTrace("TIMER", "every name=" name " period=" period "ms")
         return true
     }
 
@@ -23,6 +24,7 @@ class TimerManager {
         TimerManager.Items[name] := callback
         TimerManager.Periods[name] := -Abs(delay)
         SetTimer(callback, -Abs(delay))
+        LogTrace("TIMER", "after name=" name " delay=" Abs(delay) "ms")
         return true
     }
 
@@ -37,10 +39,13 @@ class TimerManager {
         try SetTimer(callback, 0)
         TimerManager.Items.Delete(name)
         TimerManager.Periods.Delete(name)
+        LogTrace("TIMER", "stop name=" name)
         return true
     }
 
     static StopAll() {
+        if (TimerManager.Items.Count)
+            LogTrace("TIMER", "stop_all count=" TimerManager.Items.Count)
         for _, callback in TimerManager.Items {
             try SetTimer(callback, 0)
         }

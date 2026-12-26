@@ -119,44 +119,66 @@ BuildMenuForSector(sectorName, items, parentMenu, subData := "") {
 ; showX / showY：松手（或点击）时的屏幕坐标，用于决定菜单弹出位置
 ; ------------------------------------------------------------
 ExecuteSectorAction(sectorNum, showX := "", showY := "") {
-    global ActionConfig, popupMenuOpen
+    global ActionConfig, popupMenuOpen, actionRunning
 
     sectorNum := String(sectorNum)
-    if !ActionConfig.Has(sectorNum)
+    if !ActionConfig.Has(sectorNum) {
+        LogWarn("ACTION", "sector_missing sector=" sectorNum " total=" MapCount(ActionConfig))
         return
+    }
 
     cfg := ActionConfig[sectorNum]
+    secName := cfg.Has("Name") ? String(cfg["Name"]) : sectorNum
+    t0 := A_TickCount
+    actionRunning := true
+    LogInfo("ACTION", "sector_begin sector=" sectorNum " name=" Log.Clean(secName) " type=" cfg["Type"])
 
-    if (cfg["Type"] = "function") {
-        InvokeBuiltin(cfg.Has("Function") ? cfg["Function"] : "")
-        return
-    }
-
-    if (cfg["Type"] = "run") {
-        target := ExpandEnvVars(cfg.Has("Target") ? cfg["Target"] : "")
-        if (Trim(target) = "")
+    try {
+        if (cfg["Type"] = "function") {
+            InvokeBuiltin(cfg.Has("Function") ? cfg["Function"] : "")
             return
-        try RunUserCommand(target)
-        catch as e
-            MsgBox("运行失败：`n" target "`n`n" e.Message, AppName " 错误", "Icon!")
-        return
-    }
-
-    if (cfg["Type"] = "menu") {
-        mnu := Menu()
-        BuildMenuForSector(sectorNum, cfg.Has("Items") ? cfg["Items"] : [], mnu,
-            cfg.Has("Sub") ? cfg["Sub"] : "")
-
-        if (showX = "" || showY = "") {
-            MouseGetPos(&mx, &my)
-        } else {
-            mx := showX
-            my := showY
         }
 
-        ; Menu.Show() 阻塞期间放行右键，避免破坏系统菜单捕获
-        popupMenuOpen := true
-        try mnu.Show(mx, my)
-        finally popupMenuOpen := false
+        if (cfg["Type"] = "run") {
+            target := ExpandEnvVars(cfg.Has("Target") ? cfg["Target"] : "")
+            if (Trim(target) = "") {
+                LogWarn("ACTION", "sector_run_empty_target sector=" sectorNum)
+                return
+            }
+            try RunUserCommand(target)
+            catch as e {
+                LogErrorExc("ACTION", "run_failed sector=" sectorNum " target=" Log.Clean(target), e)
+                MsgBox("运行失败：`n" target "`n`n" e.Message, AppName " 错误", "Icon!")
+            }
+            return
+        }
+
+        if (cfg["Type"] = "menu") {
+            mnu := Menu()
+            BuildMenuForSector(sectorNum, cfg.Has("Items") ? cfg["Items"] : [], mnu,
+                cfg.Has("Sub") ? cfg["Sub"] : "")
+
+            if (showX = "" || showY = "") {
+                MouseGetPos(&mx, &my)
+            } else {
+                mx := showX
+                my := showY
+            }
+
+            ; Menu.Show() 阻塞期间放行右键，避免破坏系统菜单捕获
+            popupMenuOpen := true
+            tMenu := A_TickCount
+            try mnu.Show(mx, my)
+            finally {
+                popupMenuOpen := false
+                LogDebug("ACTION", "sector_menu_closed sector=" sectorNum " elapsed=" (A_TickCount - tMenu) "ms")
+            }
+        }
+    } finally {
+        actionRunning := false
+        el := A_TickCount - t0
+        if (el > 300)
+            LogWarn("PERF", "slow_sector_action sector=" sectorNum " elapsed=" el "ms")
+        LogDebug("ACTION", "sector_end sector=" sectorNum " elapsed=" el "ms")
     }
 }

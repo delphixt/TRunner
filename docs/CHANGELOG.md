@@ -1,5 +1,52 @@
 # 变更记录
 
+## 0.40.0（2026-12-26）
+
+> 版本号由 V0.31.4 升为 **V0.40.0**：目录更名 `TRunnerV0.40`、入口脚本更名 `TRunnerV0.40.ahk`，合并 0.31.4 的运行日志 / 输入看门狗与 JSON 解析修复，文档与注释整体同步。旧版 `TRunnerV0.31` 目录与 `TRunnerV0.31.zip`（0.31.3 原始备份）原样保留。
+
+### 变更
+
+| 项目 | 0.31.4 | 0.40.0 |
+| --- | --- | --- |
+| 版本号 | 0.31.4 | **0.40.0**（`Core\Version.ahk`：Minor 31 → 40、Patch 4 → 0） |
+| 目录 / 入口 | `TRunnerV0.31\TRunnerV0.31.ahk` | `TRunnerV0.40\TRunnerV0.40.ahk` |
+| 关于窗口 | 更新到 V0.31.4 | 增加 V0.40.0 变更行 |
+| 使用手册 | 对应 V0.31.0 | 对应 V0.40.0；标题、页脚、快速开始、目录结构、版本变更同步 |
+| README | V0.31 / 0.31.4 | 标题、版本表（0.40.0）、目录树、全部命令行示例改为 `TRunnerV0.40.ahk`，新增 2.4 与 8.7 节 |
+| 代码注释 | 入口头部 V0.31.3 | 入口头部 V0.40.0，Core 目录说明补充日志与诊断模块，自检用法注释改名 |
+| 自检 | 121 项 | **124 项**（新增 JSON 字面量 `true/false/null` 解析 3 项） |
+
+### 包含（自 0.31.3 起）
+
+- 结构化运行日志 `Core\Log.ahk`：`TRunner\logs\trunner.log`，五级、轮转、ERROR 镜像、`--log=LEVEL` 覆盖、`Settings.json` 可选 `logging` 段。
+- 输入看门狗 `Core\Diagnostics.ahk`：500ms 巡检，右键状态卡死自动复位（`stuck_input_detected` → `stuck_input_recovered`）、孤立浮层 / 透明样式丢失 / 轮询定时器丢失兜底、`--watchdogtest` 自测。
+- 全链路埋点与未捕获异常记录（`OnError` + 各处 `catch`）。
+- 修复 `Core\Json.ahk` 无法解析 `true` / `false` / `null` 字面量导致整份配置加载失败的问题。
+
+## 0.31.4（2026-12-26）
+
+> 新增结构化运行日志与输入看门狗：偶发卡顿 / 圆菜单弹出后左右键与 ESC 全失灵，可以直接从日志还原现场，并由看门狗自动复位，不必再按 Win 键或重载脚本。
+
+### 新增
+
+| 功能 | 说明 |
+| --- | --- |
+| 结构化运行日志 | 新增 `Core\Log.ahk`：单行一条 `时间(含毫秒) @会话内毫秒 [级别] 分类 事件 key=value`，写 `TRunner\logs\trunner.log`；分级 `ERROR / WARN / INFO / DEBUG / TRACE`，默认 `INFO`（状态机迁移、热键收发、菜单开关都在 INFO，足够复盘）；默认 300ms 合并落盘，WARN/ERROR 立即落盘并同步镜像一行到 `TRunner\error.log`；文件超过上限自动轮转为 `trunner.1.log…`，默认 2 MB × 4 份 |
+| 输入看门狗 | 新增 `Core\Diagnostics.ahk`：每 500ms 巡检一次（纯读状态）。① 事件循环卡顿（`loop_lag`，实测间隔 > 800ms）② 物理右键已松开但脚本仍认为在拖动/菜单可见（`stuck_input_detected`，持续 800ms）→ 写完整现场并自动复位（`stuck_input_recovered`）+ 通知条提示 ③ 状态已隐藏但分层窗口残留（`orphan_overlay_visible`）→ 隐藏 ④ 分层窗口丢了 `WS_EX_TRANSPARENT`（`overlay_style_lost`）→ 补回点击穿透 ⑤ 鼠标轮询定时器丢失（`poll_timer_missing`）→ 重启。热键模式（不按键）与动作/弹出菜单阻塞期间不参与判定 |
+| 全链路埋点 | 右键 Down/Up 每个分支与结果（`rbtn_down` / `rbtn_up` / `rbtn_up_done result=…`）、ESC、左键点选、`CheckMouseMove` 首次越阈值（`menu_open mode=drag`）、慢操作告警（`slow_rbtn_down` / `poll_gap` / `slow_layers_show` / `slow_guide_layer` / `slow_visuals_refresh` / `slow_sector_action` / `slow_rbtn_up` / `loop_lag`）、状态复位原因（`reset reason=…`）、配置热重载与场景方案切换、启动各阶段耗时、退出原因、未捕获异常（`OnError` 记录调用栈 + 当时状态机快照）。`CheckMouseMove` 原来的静默 `catch {}` 改为写 `poll_exception`（含状态/图层/前台窗口） |
+| 日志配置 | `Settings.json` 可选的 `logging` 段：`level`（off/error/warn/info/debug/trace）、`maxFileKB`、`keepFiles`、`watchdog`；命令行 `--log=debug` 可临时覆盖级别且不受配置覆盖（放在模式参数之后，如 `--diag --log=debug`） |
+| 诊断参数 | `--watchdogtest`：人为摆出"右键抬起丢失"状态，验证看门狗能自动复位并写入 `TRunner\watchdog.log`；`--log=LEVEL` 临时切换日志级别 |
+
+### 修复
+
+- **JSON 解析器无法解析 `true` / `false` / `null` 字面量**：`Json._ParseValue` 原本用 `(ch >= "0" && ch <= "9")` 判断数字起始，AHK v2 对非数字字符串（如 `f`、`t`、`n`）做 `>=` 比较会抛 `Expected a Number but got a String`，导致手工编辑的 `Settings.json` 一旦出现布尔/空值字面量就整体加载失败。改为 `InStr("0123456789", ch)` 白名单，并补 3 条自检（`Json 字面量 true/false/null`）。
+
+### 变更
+
+- 版本号 0.31.3 → 0.31.4；自检从 114 项增至 124 项（新增日志级别解析、单行化、超长截断、JSON 字面量用例）。
+- `ResetMouseInteractionState(hideMenu, reason)` 新增 `reason` 参数，全部调用点补上原因，日志里可直接看出是谁触发的复位。
+- 启动失败提示改为指向 `TRunner\logs\trunner.log` 与 `TRunner\error.log`。
+
 ## 0.31.3（2026-12-17）
 
 | 现象 | 原因 | 处理 |

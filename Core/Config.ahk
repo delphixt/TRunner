@@ -66,7 +66,10 @@ LoadConfig(isReload := false) {
     global App_HiddenWindowHotkey
     global DefaultConfig, Profiles, CurrentProfile, LastConfigModTime
 
+    tLoad := A_TickCount
+
     FailLoad(msg) {
+        LogError("CFG", "load_failed reload=" (isReload ? 1 : 0) " msg=" Log.Clean(msg))
         if isReload {
             TrayTip("配置重载失败", msg, "Icon!")
             return false
@@ -89,6 +92,9 @@ LoadConfig(isReload := false) {
 
     if !(Type(jsonObj) = "Map")
         return FailLoad("JSON 顶层必须是对象")
+
+    ; 日志配置（logging 段可选）：级别 / 文件上限 / 保留份数 / 看门狗开关
+    Log.Configure(jsonObj)
 
     ; --- 图标索引基准迁移（一次性，视觉不变）---
     ; 旧版把配置里的索引当作 1 基（ExtractIconEx 前先 -1），写 233 实际取到
@@ -206,6 +212,10 @@ LoadConfig(isReload := false) {
 
     ; 配置（重新）加载后同步隐藏窗口快捷键；函数在 Features 层，运行时已定义
     try RegisterHiddenWindowHotkey()
+
+    LogInfo("CFG", "config_loaded reload=" (isReload ? 1 : 0) " sectors=" TotalSectors
+        . " default=" MapCount(DefaultConfig) " profiles=" MapCount(Profiles)
+        . " elapsed=" (A_TickCount - tLoad) "ms loglevel=" Log.LevelName())
 
     return true
 }

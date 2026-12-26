@@ -91,6 +91,7 @@ ShowAppNotify(title, text, kind := "info", ms := 2800) {
         return
 
     ToastKind := kind
+    LogInfo("UI", "toast_show kind=" kind " ms=" ms " title=" Log.Clean(title))
     ToastTitleCtl.Value := TruncateToastTitle(title)
     ToastTextCtl.Value := text
     try ToastCloseCtl.Visible := false
@@ -178,6 +179,7 @@ HideAppToastGui(*) {
         try ApplyToastWindowStyles(AppToastGui.Hwnd)
         try AppToastGui.Hide()
     }
+    LogDebug("UI", "toast_hide")
 }
 
 ; 需要用户决策/真错误时才用的对话框：带上 owner，保证永远压在程序窗口之上，
@@ -216,6 +218,7 @@ ShowStrongAlert(title, text, repeatTimes := 3) {
     HideStrongAlert()
 
     StrongAlertMaxRepeat := repeatTimes
+    LogInfo("UI", "strong_alert_show repeat=" repeatTimes " title=" Log.Clean(title))
 
     g := Gui("+AlwaysOnTop -Caption +ToolWindow", "TRunnerStrongAlert")
     g.MarginX := 0, g.MarginY := 0
@@ -293,6 +296,7 @@ HideStrongAlert(*) {
     TimerManager.Stop("StrongAlertAutoClose")
     if IsObject(StrongAlertGui) {
         try StrongAlertGui.Destroy()
+        LogDebug("UI", "strong_alert_hide")
     }
     StrongAlertGui := ""
 }

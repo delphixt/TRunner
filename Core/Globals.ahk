@@ -25,11 +25,14 @@ isForwardingRightButton := false ; 正在 SendInput 转发，防止重入
 ateRightButtonDown := false     ; 热键吞掉了 Down，Up 也要吞掉
 ourRButtonDown := false         ; 本次物理 Down 是否由本脚本拦截
 popupMenuOpen := false          ; 脚本自己弹出的菜单正在阻塞
+actionRunning := false          ; 正在执行扇区动作（动作内部可能弹窗/阻塞，看门狗据此不判卡死）
 circleMenuOpen := false         ; 热键模式（Win+Alt+空格）菜单是否打开
 MouseMonitorPaused := false     ; 仅暂停右键拖动监控
 isInteracting := false          ; 处于一次交互中
 timerActive := false            ; CheckMouseMove 是否已启动
 menuWasOpen := false
+LastPollTick := 0               ; CheckMouseMove 最近一次进入时刻（看门狗判断轮询是否被饿死）
+LastRButtonDownTick := 0        ; 最近一次右键按下时刻（日志里算按住时长 / 按下→菜单延迟）
 
 ; ---------------- 配置 ----------------
 ActionConfig := Map()           ; 当前生效扇区（引用 DefaultConfig 或某 Profile）

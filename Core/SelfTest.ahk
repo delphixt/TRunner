@@ -1,7 +1,7 @@
 ; ============================================================
 ; Core/SelfTest.ahk — 内置自检
 ;
-; 用法：TRunnerV0.31.ahk --selftest
+; 用法：TRunnerV0.40.ahk --selftest
 ; 结果写入 TRunner\selftest.log，同时输出到 stdout。
 ;
 ; 说明：这里只覆盖"纯函数"逻辑（解析、布局、命中判定、提醒触发时刻计算等），
@@ -49,7 +49,7 @@ class TRTest {
 }
 
 ; ------------------------------------------------------------
-; 渲染演示自检：TRunnerV0.31.ahk --demo
+; 渲染演示自检：TRunnerV0.40.ahk --demo
 ; 在屏幕中央强制弹出圆形菜单、点亮一个扇区、画出辅助线，
 ; 截图到 TRunner\Screens\demo.png 后退出。
 ; 用来快速确认四层分层窗口、GDI+ 绘制、图标与文字是否正常。
@@ -118,6 +118,10 @@ RunSelfTest() {
     TRTest.Eq("Json 往返 b", back["b"], "中文")
     TRTest.Eq("Json 往返 c2", back["c"][2], 2)
     TRTest.Eq("Json 布尔", back["d"]["x"], "1")
+    _bl := Json.Parse("{" Q "t" Q ":true," Q "f" Q ":false," Q "n" Q ":null}")
+    TRTest.Eq("Json 字面量 true", _bl["t"], 1)
+    TRTest.Eq("Json 字面量 false", _bl["f"], 0)
+    TRTest.Eq("Json 字面量 null", _bl["n"], "")
 
     n1 := Json.Parse(Json.Stringify(Map("k", "a" Q "b"), false))
     TRTest.Eq("Json 转义引号", n1["k"], "a" Q "b")
@@ -331,6 +335,21 @@ RunSelfTest() {
     TRTest.Eq("倒计时 未知位置回落右上", TaskCountdownCornerIndex("nowhere"), 3)
     TRTest.Eq("倒计时 位置数量=9", TaskCountdownCorners().Length, 9)
     TRTest.Eq("倒计时 位置标签数量=9", TaskCountdownCornerLabels().Length, 9)
+
+    ; ---------- 运行日志（V0.31.4）----------
+    TRTest.Eq("日志级别 解析 debug", Log.ParseLevel("debug"), 4)
+    TRTest.Eq("日志级别 解析 WARNING 别名", Log.ParseLevel("WARNING"), 2)
+    TRTest.Eq("日志级别 非法返回 -1", Log.ParseLevel("nope"), -1)
+    ; 只测纯函数，不改当前进程的日志级别
+    _line := Log.FormatLine(2, "MOUSE", "a`nb", "2026-12-26 07:00:00.123", 42)
+    TRTest.Ok("日志行 格式与单行化",
+        InStr(_line, "2026-12-26 07:00:00.123 @00000042 [WARN ] MOUSE  a | b") = 1)
+    TRTest.Ok("日志行 仅一个结尾换行", InStr(RTrim(_line, "`n"), "`n") = 0)
+    TRTest.Eq("日志清理 制表符", Log.Clean("a`tb"), "a b")
+    _long := ""
+    loop 120
+        _long .= "1234567890"
+    TRTest.Eq("日志清理 超长截断", StrLen(Log.Clean(_long)), 901)
 
     ; ---------- 输出 ----------
     header := "TRunner " AppVersion " 自检    通过 " TRTest.Passes " / 失败 " TRTest.Fails
