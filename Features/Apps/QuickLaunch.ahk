@@ -368,17 +368,20 @@ ShowQuickLaunchManager(*) {
         lv.Modify(row, "", c1, c2, c3)
     }
 
-    OnQLCellClick(ctrl, item, col) {
+    ; AHK 2.0.19 的 ListView "Click"/"DoubleClick" 事件只回传 2 个参数
+    ; (ctrl, item)，回调带 3 个必选参数会在注册时抛 "Invalid callback function"；
+    ; 列号改由 StartCellEdit 内部用 LVM_SUBITEMHITTEST 现场探测（传 0）
+    OnQLCellClick(ctrl, item) {
         ; 单击已选中行的单元格 → 进入编辑；首击只负责选中
         if (item > 0 && item = prevSelRow && !editRow)
-            StartCellEdit(item, col)
+            StartCellEdit(item, 0)
         prevSelRow := item
     }
 
     g.OnEvent("Close", CloseMgr)
     g.OnEvent("Escape", CloseMgr)
     lv.OnEvent("Click", OnQLCellClick)
-    lv.OnEvent("DoubleClick", (ctrl, item, col) => StartCellEdit(item, col))
+    lv.OnEvent("DoubleClick", (ctrl, item) => StartCellEdit(item, 0))
     cellEd.OnEvent("Enter", (*) => CommitCellEdit(false))
     cellEd.OnEvent("LostFocus", (*) => CommitCellEdit(false))
     btnAdd.OnEvent("Click", AddFromFile)

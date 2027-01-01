@@ -317,7 +317,7 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
 
     g := Gui("+AlwaysOnTop -Caption +ToolWindow", "TRunnerInlineToast")
     g.BackColor := "2B2B2B"
-    g.MarginX := 18, g.MarginY := 12
+    g.MarginX := 22, g.MarginY := 14
     g.SetFont("s10", "微软雅黑")
     g.Add("Text", "cWhite", text)
 
@@ -341,9 +341,32 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
 
     g.Show("x" x " y" y " NoActivate")
     try ApplyToastWindowStyles(g.Hwnd)
+    ApplyToastRoundedCorner(g.Hwnd)
 
     InlineToastGui := g
     TimerManager.After("InlineToastHide", HideInlineToast, ms)
+}
+
+; 轻提示圆角：Win11 走 DWM 小圆角（半径约 8px，柔和但不过分），
+; Win10 等旧系统 DwmSetWindowAttribute 不认识该属性，退回 GDI 圆角区域
+ApplyToastRoundedCorner(hwnd) {
+    if !hwnd
+        return
+    try {
+        if (DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd,
+            "UInt", 33, "Int*", 2, "UInt", 4) = 0)   ; DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUNDSMALL
+            return
+    }
+    try {
+        rect := Buffer(16, 0)
+        DllCall("GetWindowRect", "Ptr", hwnd, "Ptr", rect)
+        w := NumGet(rect, 8, "Int") - NumGet(rect, 0, "Int")
+        h := NumGet(rect, 12, "Int") - NumGet(rect, 4, "Int")
+        rgn := DllCall("gdi32\CreateRoundRectRgn", "Int", 0, "Int", 0,
+            "Int", w + 1, "Int", h + 1, "Int", 8, "Int", 8, "Ptr")
+        if (rgn)
+            DllCall("SetWindowRgn", "Ptr", hwnd, "Ptr", rgn, "Int", true)
+    }
 }
 
 HideInlineToast(*) {

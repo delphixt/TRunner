@@ -79,9 +79,57 @@ SyncItemsToConfigData() {
 }
 
 ; ------------------------------------------------------------
-; 案例方案：Chrome / WPS / Office，一键插入（同名方案不重复插入）
-; 路径按常见安装位置填写，与实际不符时用户自行编辑修改
+; 案例方案：Chrome / WPS / Word-Excel。
+; 打开场景方案窗口时若列表为空会自动给出（无需任何按钮）；
+; 运行路径通过注册表 App Paths 与常见安装位置解析为本机真实路径，
+; 解析不到时才落到常见猜测路径，用户可自行修改。
 ; ------------------------------------------------------------
+; 从注册表 App Paths（HKLM/HKCU，含 32 位视图）解析 exe 的真实安装路径
+ResolveExePath(exeName) {
+    for root in ["HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" exeName,
+        "HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\App Paths\" exeName,
+        "HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" exeName] {
+        try {
+            p := Trim(RegRead(root))
+            p := StrReplace(p, '"', '')
+            if (p != "" && FileExist(p))
+                return p
+        }
+    }
+    return ""
+}
+
+; 返回第一个真实存在的路径；都找不到返回 ""
+FirstExisting(paths*) {
+    for p in paths {
+        if (p != "" && FileExist(p))
+            return p
+    }
+    return ""
+}
+
+; WPS 的 ksolaunch.exe 常不在 App Paths 里：先直接解析，
+; 再借 wps.exe 的安装目录倒推（...\WPS Office\office6\wps.exe → ...\WPS Office\ksolaunch.exe）
+ResolveWpsLaunchPath() {
+    candidates := [
+        ResolveExePath("ksolaunch.exe"),
+        "D:\Program Files\WPS Office\ksolaunch.exe",
+        "C:\Program Files\Kingsoft\WPS Office\ksolaunch.exe",
+        "C:\Program Files (x86)\Kingsoft\WPS Office\ksolaunch.exe"]
+    p := FirstExisting(candidates*)
+    if (p != "")
+        return p
+    wps := ResolveExePath("wps.exe")
+    if (wps != "") {
+        SplitPath(wps, , &dir)          ; ...\WPS Office\office6
+        SplitPath(dir, , &parent)       ; ...\WPS Office
+        if FileExist(parent "\ksolaunch.exe")
+            return parent "\ksolaunch.exe"
+        return wps   ; 找不到 ksolaunch 就直接启动文字组件
+    }
+    return ""
+}
+
 ProfileExRun(name, target) {
     return Map("name", name, "type", "run", "target", target, "icon", "")
 }
@@ -95,12 +143,34 @@ ProfileExItem(text, cmd) {
 }
 
 ProfileBuildExamples() {
+    chromeExe := FirstExisting(
+        ResolveExePath("chrome.exe"),
+        "C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe")
+    wpsExe := ResolveWpsLaunchPath()
+    wpsDir := ""
+    if (wpsExe != "")
+        SplitPath(wpsExe, , &wpsDir)     ; ...\WPS Office（或 office6）
+    wpsOffice6 := (wpsExe != "" && InStr(wpsExe, "office6", false))
+        ? wpsDir : (wpsDir != "" ? wpsDir "\office6" : "")
+
+    wordExe := FirstExisting(
+        ResolveExePath("WINWORD.EXE"),
+        "C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE",
+        "C:\Program Files (x86)\Microsoft Office\root\Office16\WINWORD.EXE",
+        "C:\Program Files\Microsoft Office\Office16\WINWORD.EXE")
+    excelExe := FirstExisting(
+        ResolveExePath("EXCEL.EXE"),
+        "C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE",
+        "C:\Program Files (x86)\Microsoft Office\root\Office16\EXCEL.EXE",
+        "C:\Program Files\Microsoft Office\Office16\EXCEL.EXE")
+
     chrome := Map(
         "name", "案例：Chrome 浏览器",
         "match", "ahk_exe chrome.exe",
         "sectors", Map(
-            "1", ProfileExRun("打开浏览器", "C:\Program Files\Google\Chrome\Application\chrome.exe"),
-            "2", ProfileExRun("恢复上次会话", "C:\Program Files\Google\Chrome\Application\chrome.exe --restore-last-session"),
+            "1", ProfileExRun("打开浏览器", chromeExe = "" ? "C:\Program Files\Google\Chrome\Application\chrome.exe" : chromeExe),
+            "2", ProfileExRun("恢复上次会话", chromeExe = "" ? "C:\Program Files\Google\Chrome\Application\chrome.exe" : chromeExe " --restore-last-session"),
             "3", ProfileExMenu("常用网站", [
                 ProfileExItem("知乎", "https://www.zhihu.com"),
                 ProfileExItem("哔哩哔哩", "https://www.bilibili.com"),
@@ -109,15 +179,19 @@ ProfileBuildExamples() {
                 ProfileExItem("GitHub", "https://github.com")
             ])))
 
+    wpsMain := (wpsExe = "") ? "D:\Program Files\WPS Office\ksolaunch.exe" : wpsExe
+    wpsText := (wpsOffice6 != "") ? wpsOffice6 "\wps.exe" : ""
+    wpsSheet := (wpsOffice6 != "") ? wpsOffice6 "\et.exe" : ""
+    wpsSlide := (wpsOffice6 != "") ? wpsOffice6 "\wpp.exe" : ""
     wps := Map(
         "name", "案例：WPS 办公",
         "match", "ahk_exe wps.exe|ahk_exe et.exe|ahk_exe wpp.exe|ahk_exe ksolaunch.exe",
         "sectors", Map(
-            "1", ProfileExRun("WPS 主程序", "D:\Program Files\WPS Office\ksolaunch.exe"),
+            "1", ProfileExRun("WPS 主程序", wpsMain),
             "2", ProfileExMenu("新建办公文档", [
-                ProfileExItem("文字 (Word)", "D:\Program Files\WPS Office\office6\wps.exe"),
-                ProfileExItem("表格 (Excel)", "D:\Program Files\WPS Office\office6\et.exe"),
-                ProfileExItem("演示 (PPT)", "D:\Program Files\WPS Office\office6\wpp.exe")
+                ProfileExItem("文字 (Word)", wpsText),
+                ProfileExItem("表格 (Excel)", wpsSheet),
+                ProfileExItem("演示 (PPT)", wpsSlide)
             ]),
             "3", Map("name", "切换窗口置顶", "type", "function", "function", "ToggleWindowAlwaysOnTop", "icon", "")))
 
@@ -125,8 +199,8 @@ ProfileBuildExamples() {
         "name", "案例：Word/Excel",
         "match", "ahk_exe winword.exe|ahk_exe excel.exe",
         "sectors", Map(
-            "1", ProfileExRun("打开 Word", "%ProgramFiles%\Microsoft Office\root\Office16\WINWORD.EXE"),
-            "2", ProfileExRun("打开 Excel", "%ProgramFiles%\Microsoft Office\root\Office16\EXCEL.EXE"),
+            "1", ProfileExRun("打开 Word", wordExe = "" ? "C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE" : wordExe),
+            "2", ProfileExRun("打开 Excel", excelExe = "" ? "C:\Program Files\Microsoft Office\root\Office16\EXCEL.EXE" : excelExe),
             "3", ProfileExMenu("办公常用", [
                 ProfileExItem("任务管理器", "function:OpenTaskManager"),
                 ProfileExItem("记事本", "%SystemRoot%\System32\notepad.exe"),
@@ -136,33 +210,49 @@ ProfileBuildExamples() {
     return [chrome, wps, office]
 }
 
-ProfileInsertExamples(*) {
-    global ProfileMgrState
-    CommitProfileForm()
-    examples := ProfileBuildExamples()
-    added := 0
-    for ex in examples {
-        exists := false
-        for it in ProfileMgrState["Items"] {
-            if (it["name"] = ex["name"]) {
-                exists := true
-                break
-            }
-        }
-        if exists
+; 用户之前保存过的案例方案，其中的运行目标若在本机已失效（文件不存在），
+; 重新用解析出的真实路径修复；用户已改好的有效目标一律不动。
+ProfileRefreshExamplePaths(items) {
+    examples := Map()
+    for e in ProfileBuildExamples()
+        examples[e["name"]] := e
+    for it in items {
+        if (Type(it) != "Map" || !examples.Has(it["name"]))
             continue
-        ProfileMgrState["Items"].Push(ex)
-        added += 1
+        ex := examples[it["name"]]
+        if (Type(it["sectors"]) != "Map")
+            continue
+        for key, sec in it["sectors"] {
+            if (Type(sec) != "Map" || !sec.Has("type") || sec["type"] != "run"
+                || !sec.Has("target") || !ex["sectors"].Has(key))
+                continue
+            tgt := Trim(String(sec["target"]))
+            if (tgt != "" && FileExist(ExpandEnvPath(tgt)))
+                continue    ; 本机有效，不动
+            newTgt := Trim(String(ex["sectors"][key]["target"]))
+            if (newTgt != "")
+                sec["target"] := newTgt
+        }
     }
-    if (added = 0) {
-        ProfileMgrState["Bar"].Text := "三个案例方案已存在，未重复插入。"
-        return
+}
+
+; 展开 %VAR% 环境变量（FileExist 不认识 %ProgramFiles% 这类写法）。
+; 注意：AHK v2 的 RegExReplace 第 3 参只接受字符串，不支持函数回调，
+; 所以这里用 RegExMatch + SubStr 循环逐个替换。
+ExpandEnvPath(p) {
+    out := String(p)
+    pos := 1
+    while (pos := RegExMatch(out, "%(\w+)%", &m, pos)) {
+        v := ""
+        try v := EnvGet(m[1])
+        if (v = "") {
+            pos += m.Len[0]      ; 无对应环境变量，跳过该处避免死循环
+        } else {
+            out := SubStr(out, 1, pos - 1) v SubStr(out, pos + m.Len[0])
+            pos += StrLen(v)
+        }
     }
-    RefreshProfileList()
-    ProfileMgrState["Sel"] := ProfileMgrState["Items"].Length - added + 1
-    ProfileMgrState["LV"].Modify(ProfileMgrState["Sel"], "Select Focus Vis")
-    OnProfileSelChange(ProfileMgrState["LV"], ProfileMgrState["Sel"])
-    ProfileMgrState["Bar"].Text := "已插入 " added " 个案例方案（Chrome/WPS/Office）。路径按常见安装位置填写，与实际不符请选中后修改；点「保存」生效。"
+    return out
 }
 
 ; ------------------------------------------------------------
@@ -189,6 +279,15 @@ OpenProfileManager(*) {
     ; 从配置载入方案列表；若主编辑器正编辑某个方案，把它的工作副本
     ; （可能尚未保存到配置文件）合并进新列表，避免反复打开丢内容
     ProfileMgrState["Items"] := LoadProfilesIntoItems()
+    ; 列表为空时自动给出三个案例方案（Chrome/WPS/Word-Excel），
+    ; 路径已按本机注册表解析为真实路径；用户点「保存」才会写入配置
+    examplesSeeded := false
+    if (ProfileMgrState["Items"].Length = 0) {
+        ProfileMgrState["Items"] := ProfileBuildExamples()
+        examplesSeeded := true
+    } else {
+        ProfileRefreshExamplePaths(ProfileMgrState["Items"])
+    }
     if (EditorState.EditingProfile != "") {
         loop ProfileMgrState["Items"].Length {
             if (ProfileMgrState["Items"][A_Index]["name"] = EditorState.EditingProfile) {
@@ -242,8 +341,7 @@ OpenProfileManager(*) {
     bDel := g.Add("Button", "x+6 w78", "删除")
     bUp := g.Add("Button", "x+16 w78", "上移")
     bDown := g.Add("Button", "x+6 w78", "下移")
-    bExample := g.Add("Button", "x+16 w96", "插入案例")
-    bSave := g.Add("Button", "x+6 w96 Default", "保存")
+    bSave := g.Add("Button", "x+16 w96 Default", "保存")
     bClose := g.Add("Button", "x+6 w78", "关闭")
 
     bar := g.Add("Text", "x16 y460 w860 h26 c666666", "")
@@ -258,7 +356,6 @@ OpenProfileManager(*) {
     bDefault.OnEvent("Click", (*) => ProfileEditDefault())
     bSave.OnEvent("Click", (*) => ProfileSaveAll())
     bClose.OnEvent("Click", (*) => CloseProfileManager())
-    bExample.OnEvent("Click", (*) => ProfileInsertExamples())
 
     g.OnEvent("Close", (*) => CloseProfileManager())
     g.OnEvent("Escape", (*) => CloseProfileManager())
@@ -269,6 +366,8 @@ OpenProfileManager(*) {
     if (ProfileMgrState["Items"].Length > 0) {
         lv.Modify(1, "Select Focus Vis")
         OnProfileSelChange(lv, 1)
+        if examplesSeeded
+            bar.Text := "已自动给出 Chrome / WPS / Word-Excel 三个案例方案，运行路径按本机注册表解析为真实位置；点「保存」写入配置后即自动生效。"
     } else {
         bar.Text := "还没有场景方案。点「新建」用当前扇区建一套（例如给 VS Code 单独一套）。"
     }
@@ -510,8 +609,8 @@ ProfileSaveAll(*) {
     else if (prevRow = 0 && EditorState.EditingProfile != "")
         EditorState.EditingProfile := ""
 
-    ProfileMgrState["Bar"].Text := "已写入内存，共 " arr.Length " 个方案。回到「配置设置」点「保存配置」才会真正落盘，然后托盘「重载脚本」生效。"
-    ShowInlineToast(ProfileMgrState["Gui"], "场景方案已更新，记得保存配置并重载脚本。", 3000)
+    ProfileMgrState["Bar"].Text := "已写入内存，共 " ProfileMgrState["Items"].Length " 个方案。回到「配置设置」点「保存配置」落盘后约 2 秒自动生效，无需重载脚本。"
+    ShowInlineToast(ProfileMgrState["Gui"], "场景方案已更新，保存配置后约 2 秒自动生效，无需重载脚本。", 3000)
 }
 
 CloseProfileManager(*) {
