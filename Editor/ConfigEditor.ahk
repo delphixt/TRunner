@@ -133,19 +133,33 @@ class IconEditor {
             return ""
         return IconEditor.Compose(fileCtrl.Value, indexCtrl.Value)
     }
+
 }
 
+; 目标/命令框自动跟随图标：
+;   - 目标改变并识别到 EXE 时，图标文件框与索引自动改为新 EXE（索引重置为 0）；
+;   - 打开编辑窗口时图标框里原有的内容不算手工修改，只要目标改成新的 EXE 就会跟随覆盖；
+;   - 仅当用户在这次编辑过程中手工改过图标文件或用「浏览...」选过图标（manual=true），
+;     才不再自动覆盖，避免刚选好的自定义图标被随后调整目标时冲掉；
+;   - 自动填充写入自身不算手工修改（filling 标志 + 值与最近一次自动填充一致双重判断）。
 class IconAutoFillDebouncer {
-    __New(cmdCtrl, fileCtrl, indexCtrl, delay := 400, force := false) {
+    __New(cmdCtrl, fileCtrl, indexCtrl, delay := 400, force := false, manual := false) {
         this.cmdCtrl := cmdCtrl
         this.fileCtrl := fileCtrl
         this.indexCtrl := indexCtrl
         this.delay := delay
         this.force := force
+        this.manual := manual
+        this.autoFile := ""
+        this.autoIndex := ""
+        this.filling := false
         this.enabled := true
         this.timer := ObjBindMethod(this, "Execute")
         this.changeHandler := ObjBindMethod(this, "Change")
         this.loseFocusHandler := ObjBindMethod(this, "LoseFocus")
+        this.iconChangeHandler := ObjBindMethod(this, "IconChanged")
+        try this.fileCtrl.OnEvent("Change", this.iconChangeHandler)
+        try this.indexCtrl.OnEvent("Change", this.iconChangeHandler)
     }
     Change(*) {
         if !this.enabled
@@ -159,6 +173,19 @@ class IconAutoFillDebouncer {
         SetTimer(this.timer, 0)
         this.Execute()
     }
+    IconChanged(*) {
+        if this.filling
+            return
+        try file := Trim(this.fileCtrl.Value)
+        catch
+            return
+        try idx := Trim(String(this.indexCtrl.Value))
+        catch
+            idx := ""
+        if (file != "" && StrLower(file) = StrLower(this.autoFile) && idx = this.autoIndex)
+            return
+        this.manual := (file != "")
+    }
     Execute(*) {
         if !this.enabled
             return
@@ -168,10 +195,23 @@ class IconAutoFillDebouncer {
         exe := IconResolver.FindExecutable(command)
         if exe = ""
             return
-        if !this.force && Trim(this.fileCtrl.Value) != ""
+        if this.manual && !this.force
             return
-        this.fileCtrl.Value := exe
-        this.indexCtrl.Value := 0
+        curFile := ""
+        curIdx := ""
+        try curFile := Trim(this.fileCtrl.Value)
+        try curIdx := Trim(String(this.indexCtrl.Value))
+        if (StrLower(curFile) = StrLower(exe) && curIdx = "0")
+            return
+        this.filling := true
+        this.autoFile := exe
+        this.autoIndex := "0"
+        try {
+            this.fileCtrl.Value := exe
+            this.indexCtrl.Value := 0
+        } finally {
+            this.filling := false
+        }
     }
     Stop() {
         try SetTimer(this.timer, 0)
@@ -721,14 +761,21 @@ EditSectorDialog(key, isNew := false) {
     g.Add("Text", "x10 y+10 w80", "图标索引:")
     txtIconIndex := g.Add("Edit", "x+10 w80 Number", "0")
     g.Add("UpDown", "Range0-9999", 0)
-    IconEditor.Init(sec.Has("icon") ? sec["icon"] : "", sec.Has("target") ? sec["target"] : "", txtIconFile, txtIconIndex)
-    btnBrowse.OnEvent("Click", (*) => IconEditor.Browse(g, txtIconFile, txtIconIndex))
-
-    debouncer := IconAutoFillDebouncer(txtTarget, txtIconFile, txtIconIndex, 400, false)
+    oldIconSpec := sec.Has("icon") ? sec["icon"] : ""
+    oldTarget := sec.Has("target") ? sec["target"] : ""
+    IconEditor.Init(oldIconSpec, oldTarget, txtIconFile, txtIconIndex)
+    ; 原有图标内容不算手工修改：目标改为新的 EXE 后照常自动跟随；只有本次编辑中手工改过/浏览选过才保护
+    debouncer := IconAutoFillDebouncer(txtTarget, txtIconFile, txtIconIndex, 400, false, false)
+    BrowseIcon(*) {
+        IconEditor.Browse(g, txtIconFile, txtIconIndex)
+        if (Trim(txtIconFile.Value) != "")
+            debouncer.manual := true
+    }
+    btnBrowse.OnEvent("Click", BrowseIcon)
     txtTarget.OnEvent("Change", debouncer.changeHandler)
     txtTarget.OnEvent("LoseFocus", debouncer.loseFocusHandler)
 
-    note := g.Add("Text", "x10 y+10 w430 c666666", "目标输入 EXE 后自动识别图标；停止输入约 400ms 或离开目标框时自动检查。`n图标文件与索引分开编辑；手工填写图标不会被覆盖。")
+    note := g.Add("Text", "x10 y+10 w470 c666666", "目标改为新的 EXE 后，图标文件与索引自动跟随（约 400ms 或离开目标框时检查），原有图标内容会被替换。`n仅本次编辑中手工填写或「浏览...」选过图标后才不再被自动覆盖。")
     note.SetFont("s9", "微软雅黑")
 
     btnMenu := g.Add("Button", "x10 y+15 w120", "编辑菜单项")
@@ -846,12 +893,12 @@ MenuEditorWindow(ownerMap, listKey, title, parent, rootSec := "") {
 
     btnAdd := g.Add("Button", "x10 y+10 w70", "添加")
     btnEdit := g.Add("Button", "x+8 w70", "编辑")
+    btnSub := g.Add("Button", "x+8 w100", "编辑子菜单")
     btnDel := g.Add("Button", "x+8 w70", "删除")
     btnUp := g.Add("Button", "x+18 w70", "上移")
     btnDown := g.Add("Button", "x+8 w70", "下移")
     btnTop := g.Add("Button", "x+8 w70", "置顶")
     btnBottom := g.Add("Button", "x+8 w70", "置底")
-    btnSub := g.Add("Button", "x+18 w100", "编辑子菜单")
     btnSave := g.Add("Button", "x+18 w100 Default", "保存并关闭")
 
     Close(*) => SafeDestroy(g, parent)
@@ -1056,7 +1103,8 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
     txtIconIndex := g.Add("Edit", "x+10 w80 Number", "0")
     g.Add("UpDown", "Range0-9999", 0)
     IconEditor.Init(defIcon, defCmd, txtIconFile, txtIconIndex)
-    debounce := IconAutoFillDebouncer(txtCmd, txtIconFile, txtIconIndex, 400, false)
+    ; 原有图标内容不算手工修改；仅本次编辑中手工改过/浏览选过才保护
+    debounce := IconAutoFillDebouncer(txtCmd, txtIconFile, txtIconIndex, 400, false, false)
 
     DetectType() {
         cmd := Trim(defCmd)
@@ -1092,7 +1140,12 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
     cbo.OnEvent("Change", OnMenuFunctionChange)
     txtCmd.OnEvent("Change", debounce.changeHandler)
     txtCmd.OnEvent("LoseFocus", debounce.loseFocusHandler)
-    btnBrowse.OnEvent("Click", (*) => IconEditor.Browse(g, txtIconFile, txtIconIndex))
+    BrowseMenuIcon(*) {
+        IconEditor.Browse(g, txtIconFile, txtIconIndex)
+        if (Trim(txtIconFile.Value) != "")
+            debounce.manual := true
+    }
+    btnBrowse.OnEvent("Click", BrowseMenuIcon)
 
     Close(*) {
         debounce.Stop()
@@ -1137,7 +1190,7 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
     }
     g.OnEvent("Close", Close)
     g.OnEvent("Escape", Close)
-    g.Add("Text", "x10 y+12 w470 c666666", "运行命令停止输入约 400ms 或离开命令框时自动识别 EXE 图标。图标文件和索引独立保存。")
+    g.Add("Text", "x10 y+12 w470 c666666", "运行命令改为新的 EXE 后，图标文件与索引自动跟随（原有图标会被替换）；仅本次编辑中手工填写或「浏览...」选过图标后才不再被覆盖。")
     ok := g.Add("Button", "x10 y+18 w90 Default", "确定")
     cancel := g.Add("Button", "x+10 w90", "取消")
     ok.OnEvent("Click", Save)

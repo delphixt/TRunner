@@ -497,13 +497,22 @@ RebuildHighlightBitmap() {
     global hBmpHighlight, HighlightedSector, W, H, CX, CY
     global App_HighlightColor, App_HighlightAlpha
     global SectorsPerRing, RingRadiusArray, SectorOffset
+    global HighlightBmpCache, HighlightCacheSig
 
-    if (hBmpHighlight) {
-        try DllCall("DeleteObject", "Ptr", hBmpHighlight)
-        hBmpHighlight := 0
-    }
+    hBmpHighlight := 0
     if (HighlightedSector = "" || HighlightedSector = "0")
         return false
+
+    ; 缓存签名：布局/配色任一变化即整体失效（扇区位图依赖这些量）
+    sig := W "x" H "@" CX "," CY "|" App_HighlightColor "|" App_HighlightAlpha
+    for ringIdx, ring in RingRadiusArray
+        sig .= "|" ring.inner "-" ring.outer "-" SectorsPerRing[ringIdx] "-" SectorOffset[ringIdx]
+    if (sig != HighlightCacheSig) {
+        for _, hb in HighlightBmpCache
+            try DllCall("DeleteObject", "Ptr", hb)
+        HighlightBmpCache := Map()
+        HighlightCacheSig := sig
+    }
 
     sectorNum := Integer(HighlightedSector)
     targetRing := -1
@@ -520,6 +529,12 @@ RebuildHighlightBitmap() {
     if (targetRing < 0)
         return false
 
+    ; 懒加载缓存：同一扇区只在首次进入时渲染一次，之后直接复用句柄
+    if HighlightBmpCache.Has(sectorNum) {
+        hBmpHighlight := HighlightBmpCache[sectorNum]
+        return (hBmpHighlight != 0)
+    }
+
     ring := RingRadiusArray[targetRing]
     sectorCount := SectorsPerRing[targetRing]
     angleStep := 6.283185307179586 / sectorCount
@@ -530,9 +545,13 @@ RebuildHighlightBitmap() {
         return false
     GpFillSector(info[2], RGBToARGB(App_HighlightColor, App_HighlightAlpha),
         CX, CY, ring.inner, ring.outer, startAngle, angleStep)
-    hBmpHighlight := GpBitmapToHBITMAP(info[1])
+    hb := GpBitmapToHBITMAP(info[1])
     DisposeGpBitmapGraphics(info)
-    return (hBmpHighlight != 0)
+    if (hb = 0)
+        return false
+    HighlightBmpCache[sectorNum] := hb
+    hBmpHighlight := hb
+    return true
 }
 
 ; ------------------------------------------------------------
@@ -636,10 +655,8 @@ UpdateHighlightLayer() {
     if !IsObject(HighlightGui)
         return
     if (HighlightedSector = "") {
-        if hBmpHighlight {
-            try DllCall("DeleteObject", "Ptr", hBmpHighlight)
-            hBmpHighlight := 0
-        }
+        ; 位图归缓存所有，这里只解除引用，不做 DeleteObject
+        hBmpHighlight := 0
         try HighlightGui.Hide()
         return
     }
@@ -659,11 +676,14 @@ UpdateHighlightLayer() {
 
 ResetHighlightState() {
     global HighlightedSector, hBmpHighlight, HighlightGui
+    global HighlightBmpCache, HighlightCacheSig
     HighlightedSector := ""
-    if hBmpHighlight {
-        try DllCall("DeleteObject", "Ptr", hBmpHighlight)
-        hBmpHighlight := 0
-    }
+    hBmpHighlight := 0
+    ; 菜单会话结束，缓存位图统一释放（下次打开菜单重新懒加载）
+    for _, hb in HighlightBmpCache
+        try DllCall("DeleteObject", "Ptr", hb)
+    HighlightBmpCache := Map()
+    HighlightCacheSig := ""
     if IsObject(HighlightGui)
         try HighlightGui.Hide()
 }
@@ -831,6 +851,7 @@ BuildMenuGUI(forceStatic := false, forceContent := false) {
 ReleaseMainVisualResources(*) {
     global MyGui, ContentGui, GuideGui, HighlightGui
     global hBmpBase, hBmpContent, hBmpGuide, hBmpHighlight, MenuVisualReady
+    global HighlightBmpCache, HighlightCacheSig
     global LastGuideX, LastGuideY
 
     try SetLayeredWindowsTopmost(false)
@@ -858,8 +879,11 @@ ReleaseMainVisualResources(*) {
 
     if hBmpGuide
         try DllCall("DeleteObject", "Ptr", hBmpGuide)
-    if hBmpHighlight
-        try DllCall("DeleteObject", "Ptr", hBmpHighlight)
+    ; 高亮缓存位图统一释放（hBmpHighlight 只是缓存句柄的引用，不单独删）
+    for _, hb in HighlightBmpCache
+        try DllCall("DeleteObject", "Ptr", hb)
+    HighlightBmpCache := Map()
+    HighlightCacheSig := ""
     if hBmpContent
         try DllCall("DeleteObject", "Ptr", hBmpContent)
     if hBmpBase

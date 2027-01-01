@@ -1,5 +1,5 @@
 ; ============================================================
-; TRunner V0.40.0 — 圆形快捷菜单
+; TRunner V0.40.2 — 圆形快捷菜单
 ; 入口文件：只做 #Include 组装与启动调用，不含业务逻辑
 ;
 ; 目录结构
@@ -53,6 +53,7 @@ CoordMode "Pixel", "Screen"
 
 ; ---------------- Features ----------------
 #Include Features\Apps\InstalledApps.ahk
+#Include Features\Apps\QuickLaunch.ahk
 #Include Features\Windows\WinLayout.ahk
 #Include Features\Windows\TopMost.ahk
 #Include Features\Windows\HiddenWindows.ahk

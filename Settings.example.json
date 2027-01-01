@@ -195,6 +195,7 @@
   },
   "hiddenWindowHotkey": "^!h",
   "iconIndexBase": 0,
+  "quickLaunch": [],
   "showMenuIcon": 1,
   "showSectorIcon": 1,
   "logging": {

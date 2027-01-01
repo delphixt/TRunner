@@ -27,6 +27,7 @@ AlertNextFireAt := ""       ; 下一次触发时刻（HH:mm:ss / 明日，仅用
 AlertNextFireTicks := 0     ; 下一次触发在 A_TickCount 上的时间点（0 = 无任务）
 AlertNextTaskName := ""     ; 下一次触发的任务名（倒计时浮窗用）
 AlertPaused := false
+AlertDueCache := Map()      ; BuildAlertDue 记忆化：id -> Map(isoDay -> due[])，编辑/重载时整体失效
 
 ; ------------------------------------------------------------
 ; 字段安全读取：诊断参数与旧配置文件可能缺字段，不能直接 a["x"]
@@ -76,8 +77,9 @@ InitializeTimedAlertFeature() {
 }
 
 LoadAlertData() {
-    global AlertFile, AlertData, AlertPaused
+    global AlertFile, AlertData, AlertPaused, AlertDueCache
 
+    AlertDueCache := Map()  ; 配置重载，触发点缓存整体失效
     AlertData := Map()
     AlertData["enabled"] := true
     AlertData["sound"] := true
@@ -158,12 +160,15 @@ NormalizeAlert(it) {
 }
 
 SaveAlertData() {
-    global AlertFile, AlertData
+    global AlertFile, AlertData, AlertDueCache
+
+    AlertDueCache := Map()  ; 任何保存都意味着规则可能变了，缓存整体失效
 
     try {
         TREnsureDataDir()
         text := Json.Stringify(AlertData, true, 2)
         tmp := AlertFile ".tmp"
+        FileDelete(tmp)  ; FileAppend 是追加模式，必须先清掉上次残留的 tmp
         FileAppend(text, tmp, "UTF-8")
         FileMove(tmp, AlertFile, true)
         return true
@@ -238,8 +243,11 @@ NowPlusMinutesText(minutes) {
     return FormatTime(DateAdd(A_Now, minutes, "Minutes"), "yyyy-MM-dd HH:mm")
 }
 
-; 计算某个任务在今天的触发时刻（秒数数组，升序去重）
+; 计算某个任务在指定星期几的触发时刻（秒数数组，升序去重）
+; 记忆化：同一任务同一星期几只算一次；编辑/重载/跨天时 AlertDueCache 整体失效
 BuildAlertDue(a, isoDay := 0) {
+    global AlertDueCache
+
     due := []
     if !IsObject(a)
         return due
@@ -247,6 +255,18 @@ BuildAlertDue(a, isoDay := 0) {
         return due
 
     mode := AlertField(a, "mode", "hourly")
+
+    ; ---- 记忆化缓存（一次性模式依赖绝对日期"今天"，不走缓存）----
+    cached := false
+    if (mode != "once" && a.Has("id") && a["id"] != 0) {
+        d := (isoDay = 0) ? TodayIsoWeekday() : isoDay
+        if !AlertDueCache.Has(a["id"])
+            AlertDueCache[a["id"]] := Map()
+        perId := AlertDueCache[a["id"]]
+        if perId.Has(d)
+            return perId[d]
+        cached := true
+    }
 
     ; ---- 一次性：绝对时刻，只看今天 ----
     if (mode = "once") {
@@ -314,8 +334,9 @@ BuildAlertDue(a, isoDay := 0) {
             }
     }
 
-    ; 升序 + 去重
-    if (due.Length > 1) {
+    ; 升序 + 去重：hourly/duration 生成即严格升序且无重复，直接跳过排序；
+    ; 只有 times（用户手填顺序不定、可能有重复）才需要排序
+    if (mode = "times" && due.Length > 1) {
         sorted := []
         for _, v in due {
             inserted := false
@@ -335,13 +356,17 @@ BuildAlertDue(a, isoDay := 0) {
         }
         due := sorted
     }
+
+    if cached
+        AlertDueCache[a["id"]][isoDay] := due
     return due
 }
 
 ; 重建当天全部任务的触发数组
 AlertRebuild() {
-    global AlertData, AlertRuntime, AlertCurDate
+    global AlertData, AlertRuntime, AlertCurDate, AlertDueCache
 
+    AlertDueCache := Map()  ; 跨天/重建调度，缓存整体失效
     AlertCurDate := A_YYYY A_MM A_DD
     AlertRuntime := Map()
     for a in AlertData["alerts"] {
@@ -557,7 +582,8 @@ FireTipAlert(a) {
 RunSystemShutdown(action, delaySec) {
     flag := (action = "restart") ? "/r" : "/s"
     try {
-        exitCode := RunWait(A_ComSpec ' /c shutdown ' flag ' /t ' delaySec, , "Hide")
+        ; flag / delaySec 均为内部生成的受控值（delaySec 已 Integer 强转），直接调 shutdown.exe 免去一层 shell
+        exitCode := RunWait('shutdown.exe ' flag ' /t ' delaySec, , "Hide")
         return (exitCode = 0)
     } catch as e {
         try FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") "  执行关机命令失败：" e.Message "`n",
@@ -1294,7 +1320,7 @@ ShowAlertEditor(a, isNew) {
             }
         }
         if (kind = "kill" && target = "") {
-            ShowInlineToast(g, "「关闭进程或程序」需要填写进程名或窗口标题。", 3000)
+            ShowInlineToast(g, "「关闭进程或程序」需填进程名（如 app.exe）或窗口标题；标题按「包含」匹配，短词可能误关其他窗口，建议用完整标题或窗口类名。", 4200)
             return
         }
 

@@ -65,6 +65,7 @@ LoadConfig(isReload := false) {
     global App_GuideColor, App_GuideAlpha, App_GuideWidth, App_GuideCenterRadius
     global App_HiddenWindowHotkey
     global DefaultConfig, Profiles, CurrentProfile, LastConfigModTime
+    global QuickLaunchItems
 
     tLoad := A_TickCount
 
@@ -201,6 +202,9 @@ LoadConfig(isReload := false) {
             Profiles[profileName] := profileData
         }
     }
+
+    ; --- 一键启动列表（顶层 quickLaunch 数组，可选）---
+    QuickLaunchItems := LoadQuickLaunchItems(jsonObj)
 
     ActionConfig := DefaultConfig
     TotalSectors := MapCount(ActionConfig)
@@ -383,6 +387,42 @@ SwitchProfileByName(profileName, *) {
     try RefreshMenuVisuals(false, true)
     try UpdateTrayStatus()
     return true
+}
+
+; ------------------------------------------------------------
+; 一键启动（quickLaunch）：解析 Settings.json 顶层的待启动程序数组
+; 每项：{ "name": "显示名称", "path": "程序/快捷方式/文件路径", "args": "启动参数", "enabled": true }
+; 兼容 enabled 写 1/0、true/false、字符串；路径为空的项直接忽略
+; ------------------------------------------------------------
+LoadQuickLaunchItems(obj) {
+    items := []
+    if !(Type(obj) = "Map" && obj.Has("quickLaunch") && Type(obj["quickLaunch"]) = "Array")
+        return items
+    for it in obj["quickLaunch"] {
+        if (Type(it) != "Map")
+            continue
+        path := it.Has("path") ? Trim(String(it["path"])) : ""
+        if (path = "")
+            continue
+        name := it.Has("name") ? Trim(String(it["name"])) : ""
+        if (name = "") {
+            SplitPath(path, &fileName)
+            name := fileName
+        }
+        args := it.Has("args") ? String(it["args"]) : ""
+        enabled := true
+        if it.Has("enabled") {
+            v := it["enabled"]
+            if (Type(v) = "Integer")
+                enabled := v ? true : false
+            else if (Type(v) = "String") {
+                sv := StrLower(Trim(v))
+                enabled := !(sv = "" || sv = "0" || sv = "false")
+            }
+        }
+        items.Push(Map("name", name, "path", path, "args", args, "enabled", enabled))
+    }
+    return items
 }
 
 ; ------------------------------------------------------------

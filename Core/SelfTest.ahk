@@ -351,6 +351,17 @@ RunSelfTest() {
         _long .= "1234567890"
     TRTest.Eq("日志清理 超长截断", StrLen(Log.Clean(_long)), 901)
 
+    ; ---------- 一键启动与图标自动跟随（V0.40.1）----------
+    _ql := LoadQuickLaunchItems(Map("quickLaunch", [
+        Map("name", "记事本", "path", "notepad.exe", "args", "/a", "enabled", 1),
+        Map("name", "", "path", "C:\Demo\y.lnk", "enabled", 0),
+        Map("path", "", "enabled", 1)
+    ]))
+    TRTest.Eq("一键启动 解析数量", _ql.Length, 2)
+    TRTest.Eq("一键启动 名称缺省取文件名", _ql.Length >= 2 ? _ql[2]["name"] : "", "y.lnk")
+    TRTest.Eq("一键启动 enabled=0 解析为否", _ql.Length >= 2 ? _ql[2]["enabled"] : "", false)
+    TRTest.Eq("一键启动 缺省数组返回空", LoadQuickLaunchItems(Map()).Length, 0)
+
     ; ---------- 输出 ----------
     header := "TRunner " AppVersion " 自检    通过 " TRTest.Passes " / 失败 " TRTest.Fails
     TRTest.Log.InsertAt(1, header)

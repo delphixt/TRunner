@@ -10,7 +10,7 @@
 ;   3. 缓冲写入：默认 300ms 合并一次 FileAppend；ERROR / WARN 立即落盘；
 ;      缓冲上限 MaxPending 条，写盘失败也不会拖慢主流程，更不会让脚本抛错
 ;   4. 轮转：TRunner\logs\trunner.log 超过 maxFileKB 后依次转 .1 .2 …，保留 keepFiles 份
-;   5. 错误镜像：ERROR 同步追加一行到 TRunner\error.log，兼容旧排错习惯
+;   5. 错误镜像：ERROR 同步追加一行到 TRunner\error.log，兼容旧排错习惯；超限轮转为 error.1.log
 ;   6. 配置：Settings.json 的 logging 段（level / maxFileKB / keepFiles / watchdog）
 ;      命令行 --log=debug 可临时覆盖级别（排查问题不用改配置）
 ;   7. 任何方法都不向外抛异常：日志系统自身故障不能影响主流程
@@ -185,9 +185,16 @@ class Log {
             Log.Lines.Push(line)
             Log.PendingBytes += StrLen(line) * 2
 
-            ; ERROR 同步镜像到旧的 error.log，兼容既有排错习惯
-            if (lvl = 1)
-                try FileAppend(ts "  " Log.Clean(cat " " msg) "`n", Log.ErrFile, "UTF-8")
+            ; ERROR 同步镜像到旧的 error.log，兼容既有排错习惯；超过单文件上限轮转为 error.1.log
+            if (lvl = 1) {
+                try {
+                    if FileExist(Log.ErrFile) && (FileGetSize(Log.ErrFile) > Log.MaxBytes) {
+                        SplitPath(Log.ErrFile, , &errDir)
+                        try FileMove(Log.ErrFile, errDir "\error.1.log", true)
+                    }
+                    FileAppend(ts "  " Log.Clean(cat " " msg) "`n", Log.ErrFile, "UTF-8")
+                }
+            }
 
             if (lvl <= 2 || Log.PendingBytes >= 8192) {
                 Log.Flush()

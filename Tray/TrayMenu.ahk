@@ -6,7 +6,7 @@
 ; ============================================================
 
 BuildTrayMenu() {
-    global AppName, AppVersion, ProfileMenu, PowerMenu
+    global AppName, AppVersion, ProfileMenu, PowerMenu, QuickLaunchMenu
 
     m := A_TrayMenu
     m.Delete()
@@ -34,7 +34,7 @@ BuildTrayMenu() {
     m.Add("打开程序目录", (*) => Run(A_ScriptDir))
     try m.SetIcon("打开程序目录", "shell32.dll", 5)
 
-    m.Add("编辑脚本", (*) => Run("notepad.exe " A_ScriptFullPath))
+    m.Add("编辑脚本", (*) => Run("notepad.exe " Chr(34) A_ScriptFullPath Chr(34)))
     try m.SetIcon("编辑脚本", "imageres.dll", 243)
 
     m.Add("重载脚本", ReloadScript)
@@ -46,6 +46,11 @@ BuildTrayMenu() {
     m.Add("开机启动", ToggleStartup)
     try m.SetIcon("开机启动", "shell32.dll", 138)
     try UpdateStartupMenuCheck()
+
+    ; ---- 一键启动：单项带子菜单（点击项本体只展开子菜单；子菜单内可勾选待启动程序、管理列表）----
+    QuickLaunchMenu := BuildQuickLaunchMenu()
+    m.Add("一键启动", QuickLaunchMenu)
+    try m.SetIcon("一键启动", "shell32.dll", 137)
 
     m.Add()
 
@@ -160,6 +165,7 @@ UpdateTrayStatus() {
     MenuSetCheck(A_TrayMenu, "暂停脚本", scriptPaused)
     MenuSetCheck(A_TrayMenu, "暂停鼠标监控", MouseMonitorPaused)
     try UpdateStartupMenuCheck()
+    try RefreshQuickLaunchMenu()
     try RefreshProfileMenu()
     if IsObject(PowerMenu)
         MenuSetCheck(PowerMenu, "阻止熄屏/睡眠", PreventSleep)

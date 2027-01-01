@@ -60,7 +60,8 @@ InstalledAppsPinyinCache := Map()
 InstalledAppsDataGeneration := 0
 InstalledAppsCacheVersion := 2
 
-; 缓存文件：放到 LocalAppData，不污染程序目录，也避免权限问题。
+; 缓存文件：脚本目录 TRunner\ 下（TRStatePath = A_ScriptDir\TRunner）。
+; 注意：脚本放在只读目录（如 Program Files）时缓存写入会静默失败，程序搜索仍可用但无缓存。
 InstalledAppsCacheFile := TRStatePath("InstalledAppsCache_v2.json")
 
 ; ------------------------------------------------------------

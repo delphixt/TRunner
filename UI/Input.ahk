@@ -649,8 +649,10 @@ RuntimeMonitor() {
             }
         }
 
-        if configChanged
+        if configChanged {
             RefreshMenuVisuals()
+            try UpdateTrayStatus()
+        }
 
         el := A_TickCount - tEntry
         if (el > 400)

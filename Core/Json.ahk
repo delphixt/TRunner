@@ -53,45 +53,54 @@ class Json {
     }
 
     static _SkipWhitespace(&pos, str) {
-        while (pos <= StrLen(str) && InStr(" `t`n`r", SubStr(str, pos, 1)))
-            pos++
+        ; 正则一次跳过整段空白（\G 锚定起始位置），避免逐字符 SubStr
+        if RegExMatch(str, "\G[ \t\r\n]*", &m, pos)
+            pos += m.Len(0)
     }
 
     static _ParseString(&pos, str) {
+        ; 整段提取优化：用 InStr 定位下一个 " 或 \，无转义的段一次性 SubStr 拼接。
+        ; 逐字符 result .= 在几百 KB 字符串上是 O(n²)，是缓存加载卡顿的主因。
         pos++
         result := ""
-        while (pos <= StrLen(str)) {
-            ch := SubStr(str, pos, 1)
-            if (ch = '"') {
-                pos++
+        len := StrLen(str)
+        while (pos <= len) {
+            q := InStr(str, '"', , pos)
+            e := InStr(str, "\", , pos)
+            if (q = 0 && e = 0)
+                throw Error("JSON 字符串未闭合")
+            if (e = 0 || (q != 0 && q < e)) {
+                ; 下一个特殊字符是闭合引号：整段拷贝后收工
+                if (q > pos)
+                    result .= SubStr(str, pos, q - pos)
+                pos := q + 1
                 return result
             }
-            if (ch = "\") {
-                pos++
-                if (pos > StrLen(str))
-                    throw Error("JSON 转义字符未完成")
-                next := SubStr(str, pos, 1)
-                switch next {
-                    case '"': result .= '"'
-                    case "\": result .= "\"
-                    case "/": result .= "/"
-                    case "b": result .= Chr(8)
-                    case "f": result .= Chr(12)
-                    case "n": result .= "`n"
-                    case "r": result .= "`r"
-                    case "t": result .= "`t"
-                    case "u":
-                        if (pos + 4 > StrLen(str))
-                            throw Error("JSON Unicode 转义无效")
-                        hex := SubStr(str, pos + 1, 4)
-                        if !RegExMatch(hex, "i)^[0-9a-f]{4}$")
-                            throw Error("JSON Unicode 转义无效：" hex)
-                        result .= Chr(Integer("0x" hex))
-                        pos += 4
-                    default: result .= next
-                }
-            } else {
-                result .= ch
+            ; 下一个特殊字符是反斜杠：整段拷贝到 \ 之前，再处理转义
+            if (e > pos)
+                result .= SubStr(str, pos, e - pos)
+            pos := e + 1
+            if (pos > len)
+                throw Error("JSON 转义字符未完成")
+            next := SubStr(str, pos, 1)
+            switch next {
+                case '"': result .= '"'
+                case "\": result .= "\"
+                case "/": result .= "/"
+                case "b": result .= Chr(8)
+                case "f": result .= Chr(12)
+                case "n": result .= "`n"
+                case "r": result .= "`r"
+                case "t": result .= "`t"
+                case "u":
+                    if (pos + 4 > len)
+                        throw Error("JSON Unicode 转义无效")
+                    hex := SubStr(str, pos + 1, 4)
+                    if !RegExMatch(hex, "i)^[0-9a-f]{4}$")
+                        throw Error("JSON Unicode 转义无效：" hex)
+                    result .= Chr(Integer("0x" hex))
+                    pos += 4
+                default: result .= next
             }
             pos++
         }
@@ -99,26 +108,12 @@ class Json {
     }
 
     static _ParseNumber(&pos, str) {
+        ; 正则一次匹配完整数字（含小数/指数），替代逐字符 RegExMatch 循环
         start := pos
-        if (SubStr(str, pos, 1) = "-")
-            pos++
-        while (pos <= StrLen(str) && RegExMatch(SubStr(str, pos, 1), "\d"))
-            pos++
-        if (SubStr(str, pos, 1) = ".") {
-            pos++
-            while (pos <= StrLen(str) && RegExMatch(SubStr(str, pos, 1), "\d"))
-                pos++
-        }
-        ch := SubStr(str, pos, 1)
-        if (ch = "e" || ch = "E") {
-            pos++
-            ch := SubStr(str, pos, 1)
-            if (ch = "+" || ch = "-")
-                pos++
-            while (pos <= StrLen(str) && RegExMatch(SubStr(str, pos, 1), "\d"))
-                pos++
-        }
-        raw := SubStr(str, start, pos - start)
+        if !RegExMatch(str, "-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", &m, pos)
+            throw Error("JSON 数字格式错误，位置：" start)
+        pos += m.Len(0)
+        raw := m[0]
         if (raw = "" || raw = "-")
             throw Error("JSON 数字格式错误，位置：" start)
         return Number(raw)
@@ -187,16 +182,13 @@ class Json {
             result := "{"
             first := true
             for key, item in value {
-                if first
-                    first := false
-                else
-                    result .= ","
-                if pretty
-                    result .= "`n" Json._Repeat(" ", (level + 1) * indent)
-                result .= Json._Quote(String(key)) ":"
-                if pretty
-                    result .= " "
-                result .= Json._Serialize(item, level + 1, pretty, indent)
+                ; 每个元素一次拼接（原实现拆成 4 次 .=，大文档时放大 O(n²) 复制量）
+                result .= (first ? "" : ",")
+                    . (pretty ? "`n" Json._Repeat(" ", (level + 1) * indent) : "")
+                    . Json._Quote(String(key)) ":"
+                    . (pretty ? " " : "")
+                    . Json._Serialize(item, level + 1, pretty, indent)
+                first := false
             }
             if !first && pretty
                 result .= "`n" Json._Repeat(" ", level * indent)
@@ -207,13 +199,10 @@ class Json {
             result := "["
             first := true
             for _, item in value {
-                if first
-                    first := false
-                else
-                    result .= ","
-                if pretty
-                    result .= "`n" Json._Repeat(" ", (level + 1) * indent)
-                result .= Json._Serialize(item, level + 1, pretty, indent)
+                result .= (first ? "" : ",")
+                    . (pretty ? "`n" Json._Repeat(" ", (level + 1) * indent) : "")
+                    . Json._Serialize(item, level + 1, pretty, indent)
+                first := false
             }
             if !first && pretty
                 result .= "`n" Json._Repeat(" ", level * indent)
