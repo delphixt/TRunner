@@ -323,7 +323,7 @@ $RButton Up:: {
         try ExecuteSectorAction(sectorNum, mouseX, mouseY)
         catch as e {
             LogErrorExc("ACTION", "sector_exec_failed sector=" sectorNum, e)
-            MsgBox("执行扇区失败：`n扇区：" sectorNum "`n`n" e.Message, AppName " 错误", "Icon!")
+            MsgBox("执行扇区失败：`n扇区：" sectorNum "`n`n" e.Message, AppName " 错误", "IconX")
         }
     } finally {
         try TimerManager.Stop("CheckMouseMove")
@@ -367,7 +367,7 @@ LButton:: {
     try ExecuteSectorAction(sectorNum)
     catch as e {
         LogErrorExc("ACTION", "sector_exec_failed sector=" sectorNum, e)
-        MsgBox("执行扇区失败：`n扇区：" sectorNum "`n`n" e.Message, AppName " 错误", "Icon!")
+        MsgBox("执行扇区失败：`n扇区：" sectorNum "`n`n" e.Message, AppName " 错误", "IconX")
     }
 }
 #HotIf
@@ -819,7 +819,7 @@ ApplyConfigChangesInPlace(showError := true) {
     } catch as e {
         LogErrorExc("CFG", "apply_failed", e)
         if showError
-            MsgBox("配置已保存，但主程序刷新失败：`n`n" e.Message, AppName " " AppVersion, "Icon!")
+            MsgBox("配置已保存，但主程序刷新失败：`n`n" e.Message, AppName " " AppVersion, "IconX")
         return false
     }
 }

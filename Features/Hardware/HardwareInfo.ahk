@@ -72,7 +72,7 @@ ShowHardwareInfo(*) {
         "Click",
         (*) => (
             A_Clipboard := edit.Value,
-            TrayTip("已复制", "硬件信息已复制到剪贴板", "Iconi")
+            ShowAppNotify("硬件信息", "已复制到剪贴板。", "ok", 2000)
         )
     )
 

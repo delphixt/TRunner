@@ -65,14 +65,14 @@ LoadConfig(isReload := false) {
     global App_GuideColor, App_GuideAlpha, App_GuideWidth, App_GuideCenterRadius
     global App_HiddenWindowHotkey
     global DefaultConfig, Profiles, CurrentProfile, LastConfigModTime
-    global QuickLaunchItems
+    global QuickLaunchSchemes
 
     tLoad := A_TickCount
 
     FailLoad(msg) {
         LogError("CFG", "load_failed reload=" (isReload ? 1 : 0) " msg=" Log.Clean(msg))
         if isReload {
-            TrayTip("配置重载失败", msg, "Icon!")
+            ShowAppNotify("配置重载失败", msg, "error", 5200)
             return false
         }
         MsgBox(msg, AppName " " AppVersion, "IconX")
@@ -214,8 +214,8 @@ LoadConfig(isReload := false) {
             LogInfo("CFG", "builtin_profiles_enabled count=" MapCount(Profiles))
     }
 
-    ; --- 一键启动列表（顶层 quickLaunch 数组，可选）---
-    QuickLaunchItems := LoadQuickLaunchItems(jsonObj)
+    ; --- 一键启动方案（顶层 quickLaunchSchemes；兼容旧版 quickLaunch 扁平数组）---
+    QuickLaunchSchemes := LoadQuickLaunchSchemes(jsonObj)
 
     ActionConfig := DefaultConfig
     TotalSectors := MapCount(ActionConfig)
@@ -513,15 +513,63 @@ PersistProfileEnabledFlags() {
 }
 
 ; ------------------------------------------------------------
-; 一键启动（quickLaunch）：解析 Settings.json 顶层的待启动程序数组
-; 每项：{ "name": "显示名称", "path": "程序/快捷方式/文件路径", "args": "启动参数", "enabled": true }
-; 兼容 enabled 写 1/0、true/false、字符串；路径为空的项直接忽略
+; 一键启动方案：
+;   新结构（V0.43+）顶层 quickLaunchSchemes = [ { "name": "方案A", "items": [ ... ] } ]
+;   旧结构（兼容读取）顶层 quickLaunch = [ {name,path,args,enabled} ]，视为「默认方案」
+;   每项：{ "name": "显示名称", "path": "程序/快捷方式/文件路径", "args": "启动参数", "enabled": true }
+;   兼容 enabled 写 1/0、true/false、字符串；路径为空的项直接忽略
+;   返回 [{name, items:[{name,path,args,enabled}]}]
 ; ------------------------------------------------------------
+LoadQuickLaunchSchemes(obj) {
+    global QuickLaunchLegacySchemeName
+    schemes := []
+    if !(Type(obj) = "Map")
+        return schemes
+
+    if obj.Has("quickLaunchSchemes") && Type(obj["quickLaunchSchemes"]) = "Array" {
+        seen := Map()
+        idx := 0
+        for sc in obj["quickLaunchSchemes"] {
+            if (Type(sc) != "Map")
+                continue
+            idx += 1
+            name := sc.Has("name") ? Trim(String(sc["name"])) : ""
+            if (name = "")
+                name := "方案" idx
+            base := name
+            n := 2
+            while seen.Has(StrLower(name)) {
+                name := base " " n
+                n += 1
+            }
+            seen[StrLower(name)] := true
+            items := (sc.Has("items") && Type(sc["items"]) = "Array") ? ParseQuickLaunchItems(sc["items"]) : []
+            schemes.Push(Map("name", name, "items", items))
+        }
+        return schemes
+    }
+
+    ; 旧版扁平数组：当作单个「默认方案」
+    if obj.Has("quickLaunch") && Type(obj["quickLaunch"]) = "Array" {
+        items := ParseQuickLaunchItems(obj["quickLaunch"])
+        if (items.Length > 0)
+            return [Map("name", QuickLaunchLegacySchemeName, "items", items)]
+    }
+    return schemes
+}
+
+; 旧接口（仅兼容旧自检/调用方）：返回第一个方案的项
 LoadQuickLaunchItems(obj) {
+    schemes := LoadQuickLaunchSchemes(obj)
+    return (schemes.Length > 0) ? schemes[1]["items"] : []
+}
+
+; 解析单个方案的待启动程序数组
+ParseQuickLaunchItems(arr) {
     items := []
-    if !(Type(obj) = "Map" && obj.Has("quickLaunch") && Type(obj["quickLaunch"]) = "Array")
+    if !(Type(arr) = "Array")
         return items
-    for it in obj["quickLaunch"] {
+    for it in arr {
         if (Type(it) != "Map")
             continue
         path := it.Has("path") ? Trim(String(it["path"])) : ""

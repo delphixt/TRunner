@@ -915,7 +915,7 @@ RunSelectedInstalledApp(*) {
         CloseInstalledAppsWindow()
     }
     catch as e {
-        MsgBox("程序启动失败：`n`n" app.name "`n`n命令：" cmd "`n`n错误：" e.Message, "程序启动失败", "Icon!")
+        MsgBox("程序启动失败：`n`n" app.name "`n`n命令：" cmd "`n`n错误：" e.Message, AppName " - 程序启动失败", "IconX")
     }
 }
 

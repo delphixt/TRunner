@@ -6,7 +6,7 @@
 AppName := "TRunner"
 AppSourceUrl := "https://github.com/delphixt/TRunner"
 AppVersionMajor := 0
-AppVersionMinor := 42
+AppVersionMinor := 43
 AppVersionPatch := 0
 AppVersion := AppVersionMajor "." AppVersionMinor "." AppVersionPatch
 AppUpdateDate := "2027-01-01"

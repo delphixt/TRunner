@@ -195,7 +195,12 @@
   },
   "hiddenWindowHotkey": "^!h",
   "iconIndexBase": 0,
-  "quickLaunch": [],
+  "quickLaunchSchemes": [
+    {
+      "name": "默认方案",
+      "items": []
+    }
+  ],
   "showMenuIcon": 1,
   "showSectorIcon": 1,
   "logging": {

@@ -190,7 +190,7 @@ NormalizeAlert(it) {
 }
 
 SaveAlertData() {
-    global AlertFile, AlertData, AlertDueCache
+    global AlertFile, AlertData, AlertDueCache, AlertMgrGui
 
     AlertDueCache := Map()  ; 任何保存都意味着规则可能变了，缓存整体失效
 
@@ -205,7 +205,19 @@ SaveAlertData() {
         FileMove(tmp, AlertFile, true)
         return true
     } catch as e {
-        ShowAppNotify("定时任务", "保存失败：" e.Message, "error", 4000)
+        LogErrorExc("ALERT", "save_failed", e)
+        ; 管理窗口开着属于交互式保存：按程序约定用出错弹窗，避免用户以为已保存
+        if IsObject(AlertMgrGui) {
+            try {
+                if WinExist("ahk_id " AlertMgrGui.Hwnd) {
+                    OwnedMsgBox(AlertMgrGui, "定时任务保存失败：`n`n" e.Message "`n`n详情见 TRunner\error.log。",
+                        AppName " " AppVersion " - 定时任务", "IconX")
+                    return false
+                }
+            } catch {
+            }
+        }
+        ShowAppNotify("定时任务", "保存失败：" e.Message, "error", 4200)
         return false
     }
 }

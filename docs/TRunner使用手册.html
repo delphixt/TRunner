@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRunner 0.42 使用手册</title>
+<title>TRunner 0.43 使用手册</title>
 <style>
   :root{
     --bg:#f6f7f9; --card:#fff; --ink:#1f2328; --muted:#5b6570;
@@ -82,7 +82,7 @@
 <header class="hero">
   <h1>TRunner 使用手册</h1>
   <p>右键一拖，圆形直达 —— 基于 AutoHotkey v2 的圆形快捷菜单与效率工具箱。</p>
-  <p>本手册对应 <strong>V0.42.0</strong>（2027-01-01）。随包放在 <code>docs\TRunner使用手册.html</code>，托盘菜单「帮助」直接打开本文件。</p>
+  <p>本手册对应 <strong>V0.43.0</strong>（2027-01-01）。随包放在 <code>docs\TRunner使用手册.html</code>，托盘菜单「帮助」直接打开本文件。</p>
   <div class="meta">作者：寻月　·　运行环境：Windows + AutoHotkey v2.0（64 位优先）　·　绿色便携，不写注册表</div>
 </header>
 
@@ -114,7 +114,7 @@
   <h2>1. 快速开始</h2>
   <h3>1.1 运行</h3>
   <ol>
-    <li>双击 <code>TRunnerV0.40.ahk</code>（系统需已安装 AutoHotkey v2.0；绿色版直接用同目录的 <code>AutoHotkey64.exe</code> 打开脚本）。</li>
+    <li>双击 <code>TRunnerV0.43.ahk</code>（系统需已安装 AutoHotkey v2.0；绿色版直接用同目录的 <code>AutoHotkey64.exe</code> 打开脚本）。</li>
     <li>启动后托盘出现图标，右键拖动即可呼出圆形菜单。</li>
     <li>首次运行会在脚本目录自动建立 <code>TRunner\</code> 数据目录（缓存、备份、截图、日志都在这里）。</li>
   </ol>
@@ -133,7 +133,7 @@
   <h3>1.3 开机启动</h3>
   <p>托盘菜单 →「开机启动」勾选即可（写入当前用户的启动项 <code>TRunner.lnk</code>，不需要管理员权限）。Tooltip 会显示「开机启动：已启用」。</p>
   <ul>
-    <li>V0.31.2 起，快捷方式<strong>由 <code>AutoHotkey64.exe</code> 直接加载脚本</strong>（参数为 <code>"TRunnerV0.40.ahk"</code>，工作目录为脚本目录，图标与说明仍取脚本自身），不再依赖 <code>.ahk</code> 文件关联与 AutoHotkeyUX 启动器中转，避免开机登录早期关联链未就绪导致静默不启动。</li>
+    <li>V0.31.2 起，快捷方式<strong>由 <code>AutoHotkey64.exe</code> 直接加载脚本</strong>（参数为 <code>"TRunnerV0.43.ahk"</code>，工作目录为脚本目录，图标与说明仍取脚本自身），不再依赖 <code>.ahk</code> 文件关联与 AutoHotkeyUX 启动器中转，避免开机登录早期关联链未就绪导致静默不启动。</li>
     <li>启用/取消「开机启动」时会自动清理旧版（V0.26 等）遗留在注册表 <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</code> 的 <code>TRunner</code> 启动项，避免新旧版本并存。</li>
     <li>启动时会在 <code>TRunner\startup.log</code> 追加一行时间、进程号与解释器路径；下次开机后打开它即可确认 TRunner 是否被系统拉起。</li>
     <li>取消勾选会删除该快捷方式；从旧版本升级的用户，请取消再重新勾选一次「开机启动」，让快捷方式重建为新格式。</li>
@@ -253,13 +253,14 @@
       <tr><td>系统功能</td><td><code>function</code></td><td>调用程序内置函数</td><td><code>function</code></td></tr>
     </tbody>
   </table>
-  <p><code>target</code> 支持环境变量（如 <code>%SystemRoot%\System32\calc.exe</code>）与网址；含空格的路径不用加引号，程序会自动识别。</p>
+  <p><code>target</code> 支持环境变量（如 <code>%SystemRoot%\System32\calc.exe</code>）与网址；含空格的路径不用加引号，程序会自动识别。V0.43 起还支持 <code>ql:方案名</code> / <code>quicklaunch:方案名</code>，直接启动「一键启动」里对应方案的勾选程序（见 11.2）。</p>
 
   <h3>6.2 菜单项写法（menu 类型）</h3>
   <ul>
     <li>程序路径 / 网址 / <code>---</code>（分隔线）</li>
     <li><code>function:函数名</code> —— 调用内置函数</li>
     <li><code>&gt;子菜单名</code> —— 引用 <code>sub</code> 里定义的同名子菜单</li>
+    <li><code>ql:方案名</code>（也可写 <code>quicklaunch:方案名</code>，大小写/冒号全半角均可）—— 一键启动该方案里勾选的程序（V0.43）</li>
   </ul>
   <p>「编辑菜单项」对话框里：文本必填（分隔线可为空）；命令必填（运行命令 / 子菜单时），输入 <code>---</code> 会<strong>实时识别为分隔线</strong>（也可直接在类型下拉里选「分隔线」，此时所有字段均可留空）；函数在类型为「内部函数」时必选；图标可空。</p>
 
@@ -289,14 +290,14 @@
     <li><strong>置顶 / 置底</strong>：把当前扇区移到第 1 号 / 最后，其余自动顺延；菜单项编辑同样支持。</li>
     <li>数字类输入框只接受数字；时间段、时刻列表会实时剔掉非法字符，保存时逐项校验并指出问题项。</li>
     <li>颜色项是「只读 HEX + 选 + 色块」：点「选」打开系统取色面板，选中什么色，HEX 与色块就显示什么色。</li>
-    <li>校验提示用<strong>窗口内轻提示</strong>（几秒自动消失），不会出现"弹窗跑到窗口后面"；只有读写失败、删除确认、未保存关闭等严重情况才用置顶对话框。</li>
+    <li><strong>提示约定（全程序统一，V0.43 复查）：</strong>普通提示（保存成功、已复制、已启用/停用等）一律用窗口内<strong>轻提示</strong>（几秒自动消失），不会出现"弹窗跑到窗口后面"；校验不通过、删除确认、未保存关闭等需要用户当场决定的用<strong>警告弹窗</strong>；写盘/回读失败、启动失败等用<strong>出错弹窗</strong>（可附错误详情）。</li>
     <li>保存流程：备份 → 写临时文件 → 回读校验 → 原子覆盖，成功后主程序<strong>立即应用</strong>；备份保存在 <code>TRunner\Backup</code>，只保留最近 5 份。</li>
   </ul>
 </section>
 
 <section id="s8">
   <h2>8. 场景方案（Settings.json 的 profiles）</h2>
-  <p>一套扇区 = 一个「场景方案」。程序按前台窗口自动匹配，命中哪个方案就切换到那套扇区。<strong>V0.41 起可同时启用多个方案</strong>（默认全部启用）：所有已启用的方案一起参与匹配，按列表顺序从上往下，<strong>命中哪个就用哪套扇区</strong>；一个都没命中（或全部停用）时回落到默认扇区。托盘「场景方案」菜单里每个方案前有勾选标记，点一下即切换启用 / 停用，并立刻写回 <code>Settings.json</code>、当场生效；菜单顶部显示「当前生效：xxx」，不会再出现「菜单显示默认、实际却是 Chrome」的错位。</p>
+  <p>一套扇区 = 一个「场景方案」。程序按前台窗口自动匹配，命中哪个方案就切换到那套扇区。<strong>V0.41 起可同时启用多个方案</strong>（默认全部启用）：所有已启用的方案一起参与匹配，按列表顺序从上往下，<strong>命中哪个就用哪套扇区</strong>；一个都没命中（或全部停用）时回落到默认扇区。托盘「场景方案」菜单里每个方案前有勾选标记，点一下即切换启用 / 停用，并立刻写回 <code>Settings.json</code>、当场生效；菜单顶部显示「当前生效：xxx」，不会再出现「菜单显示默认、实际却是 Chrome」的错位。<strong>V0.43 起</strong>也可以在场景方案窗口的列表里直接勾选「启用」复选框（列表第一列的勾选框，取代原来的右侧复选框 + 单独「启用」文字列）。</p>
   <h3>8.1 匹配条件</h3>
   <table>
     <thead><tr><th>前缀</th><th>含义</th><th>示例</th></tr></thead>
@@ -312,10 +313,10 @@
   <p>配置设置 →「场景方案」，或托盘 → 场景方案 →「管理场景方案…」：</p>
   <ul>
     <li>新建（以当前扇区为模板）、复制、删除、上移 / 下移（决定匹配优先级）、改名、改匹配条件。</li>
-    <li>V0.41 起列表新增「启用」列，右侧新增「启用此方案（参与按前台窗口自动切换；可同时启用多个）」复选框（<code>profiles[].enabled</code>，缺省为启用）。可同时勾选多个方案；V0.42 修复勾选后列表「启用」列不同步的问题（现在即时刷新）。</li>
-    <li>选中一条点「编辑此方案扇区 →」，主编辑器列表切成该方案的扇区；改完「保存配置」只写回该方案，不动默认扇区。点「切回默认扇区」返回（按钮下方有说明：退出当前方案扇区编辑、列表回到默认扇区，不删除方案，可随时再点「编辑此方案扇区 →」回来）。<strong>V0.41 修复</strong>：点击后关闭场景方案窗口会重新显示并激活主配置窗口，不再出现「窗口消失、什么都不显示」。</li>
-    <li><strong>V0.42</strong>：勾选 / 取消勾选右侧「启用此方案」，列表该行的「启用」列立即同步显示 / 消失 ✔（下方状态栏提示已启用 / 已停用，点「保存」写回配置并立即生效）。</li>
-    <li>保存前逐项校验（名称空/重复、条件前缀不对、扇区为空），提示用窗口内轻提示。</li>
+    <li><strong>V0.43：启用改为列表内勾选。</strong>列表第一列「方案名」前带原生复选框（勾选 = 启用，参与按前台窗口自动切换，<code>profiles[].enabled</code>，缺省为启用）；点复选框即切换并予轻提示，可同时勾选多个方案。「请先点选该行再切换」的原右侧复选框已移除，右侧只保留名称、匹配条件与两个扇区按钮。</li>
+    <li>选中一条点「编辑此方案扇区 →」，主编辑器列表切成该方案的扇区；改完「保存配置」只写回该方案，不动默认扇区。点「切回默认扇区」返回——按钮下方有完整说明（退出当前方案扇区编辑、列表回到默认扇区，不删除方案，可随时再点「编辑此方案扇区 →」回来）。<strong>V0.41 修复</strong>：点击后关闭场景方案窗口会重新显示并激活主配置窗口，不再出现「窗口消失、什么都不显示」。<strong>V0.43 修复</strong>：按钮下方说明文字最后一行被截断（原高度少算一行），现在四行说明完整显示。</li>
+    <li><strong>V0.42</strong>：勾选 / 取消勾选「启用此方案」时列表即时同步。<strong>V0.43</strong> 改为列表内勾选后，所有普通反馈（已启用 / 已停用、已新建、已复制、已删除、已切回默认扇区、保存成功）统一用窗口内轻提示（符合全程序约定）。</li>
+    <li>保存前逐项校验（名称空 / 重复、条件前缀不对、扇区为空），不通过用<strong>警告弹窗</strong>列出原因；写入 <code>Settings.json</code> 失败用<strong>出错弹窗</strong>并提示查看 <code>TRunner\error.log</code>。</li>
   </ul>
   <h3>8.3 内置场景方案 <span class="badge new">V0.40.5</span></h3>
   <p>程序自带三个<strong>开箱即用</strong>的场景方案，不需要任何“插入”操作：配置里还没有 <code>profiles</code> 时，运行时自动启用（托盘「场景方案」子菜单直接可见，切到对应窗口圆盘自动换用），打开场景方案窗口时列表为空也会直接列出。运行路径全部解析为<strong>本机真实程序</strong>，解析不到才落到常见默认路径，可自行修改：</p>
@@ -477,17 +478,39 @@
 </section>
 
 <section id="s11b">
-  <h3>11.2 一键启动与待启动程序 <span class="badge new">V0.40.1</span></h3>
-  <p>托盘菜单 →「一键启动」子菜单：<strong>「立即启动全部」</strong>按顺序启动所有勾选的程序；中间列出各待启动程序，点名称即勾选/取消（是否参与启动），点其他项或按 Esc 关闭菜单（点击后菜单关闭是 Windows 系统行为，无法保持打开）。</p>
-  <p>需要连续调整勾选时，请打开<strong>「管理待启动程序…」</strong>窗口：</p>
+  <h3>11.2 一键启动与待启动程序 <span class="badge new">V0.40.1</span> <span class="badge new">V0.43 多方案</span></h3>
+  <p><strong>V0.43 起「一键启动」支持多方案</strong>（例如「方案A = 早上开工」「方案B = 晚上游戏」），每个方案各有一组待启动程序与各自的勾选状态，启动时默认只启动<strong>所选方案</strong>里勾选的程序。</p>
+  <p>托盘菜单 →「一键启动」子菜单：</p>
   <ul>
-    <li>列表每行左侧有<strong>复选框</strong>：勾选 = 参与「一键启动」，不勾选 = 不启动；</li>
+    <li><strong>只有一个方案时</strong>与旧版一致：「立即启动」启动该方案里所有勾选的程序，下面直接列出各待启动程序，点名称即勾选 / 取消勾选；</li>
+    <li><strong>两个及以上方案时</strong>：每个方案在「一键启动」里占一个同名子菜单，里面是「▶ 立即启动方案」（只启动本方案勾选的程序）和本方案的程序清单（点名称切换勾选，即改即存）；菜单底部固定有「管理待启动程序…」；</li>
+    <li>点其他项或按 Esc 关闭菜单（点击后菜单关闭是 Windows 系统行为，无法保持打开）。</li>
+  </ul>
+  <p>需要连续调整时，打开<strong>「管理待启动程序…」</strong>窗口：</p>
+  <ul>
+    <li>窗口顶部是<strong>方案下拉</strong>与<strong>「新建方案… / 重命名… / 删除方案」</strong>三个按钮，旁边显示「第 N / M 个方案 · K 个程序」；新方案默认命名「方案A、方案B…」（用尽后「方案1、方案2…」）；至少保留一个方案，删除前会弹确认；</li>
+    <li>切换方案时，窗口会先把当前列表的修改暂存到对应方案，再载入所选方案的程序清单；</li>
+    <li>列表每行左侧有<strong>复选框</strong>：勾选 = 参与本方案的「立即启动」，不勾选 = 不启动；</li>
     <li><strong>就地编辑：</strong>单击已选中行的某个单元格（或双击任意单元格）可直接修改名称 / 路径 / 启动参数，回车确认；</li>
     <li>勾选状态与托盘「一键启动」子菜单<strong>双向一致</strong>——窗口里点「保存」立即生效并同步到菜单，菜单里勾选也会写回配置；</li>
-    <li>「添加程序…」支持 EXE、快捷方式（.lnk）、批处理等；「编辑…」对话框内也有「参与『立即启动全部』」复选框；</li>
-    <li>「上移 / 下移」调整启动顺序，「保存」写回 <code>Settings.json</code> 的 <code>quickLaunch</code> 键（含自动备份）。</li>
+    <li>「添加程序…」支持 EXE、快捷方式（.lnk）、批处理等；「编辑…」对话框内也有「参与本方案的『立即启动』」复选框；</li>
+    <li>「上移 / 下移」调整本方案内的启动顺序，「保存」写回 <code>Settings.json</code> 的 <code>quickLaunchSchemes</code> 键（含自动备份与回读校验）；旧配置里的扁平 <code>quickLaunch</code> 数组会自动当作「默认方案」读入，下次保存时迁移为 <code>quickLaunchSchemes</code>。</li>
   </ul>
-  <p><strong>放进扇区或菜单：</strong>把「一键启动」做成扇区或菜单项——扇区类型选<strong>系统功能</strong>（<code>function</code>），函数选「一键启动：启动全部勾选程序」（<code>LaunchQuickLaunchAll</code>）；菜单类型扇区里新增菜单项，类型选<strong>内部函数</strong>，同样选该函数。也可以选「一键启动：管理待启动程序」直接打开管理窗口。</p>
+  <p><strong>放进扇区或菜单：</strong></p>
+  <ul>
+    <li><strong>启动全部方案：</strong>扇区类型选<strong>启动程序</strong>（<code>run</code>）且目标留空不行——请用系统功能：函数选「一键启动：启动所有方案里勾选的程序」（<code>LaunchQuickLaunchAll</code>）；或扇区类型选<strong>系统功能</strong>（<code>function</code>），同样选该函数；</li>
+    <li><strong>启动指定方案（V0.43）：</strong>扇区类型 <code>run</code> 的目标写 <code>ql:方案名</code>（例如 <code>ql:方案A</code>），或菜单项命令写 <code>ql:方案名</code> / <code>quicklaunch:方案名</code>；也可以在系统功能里选「一键启动：启动指定方案」（<code>LaunchQuickLaunchScheme</code>，使用默认方案名时可作为通用入口）；</li>
+    <li><strong>管理窗口：</strong>选「一键启动：管理启动方案与待启动程序」（<code>ShowQuickLaunchManager</code>）可直接打开管理窗口。</li>
+  </ul>
+  <pre><code>"quickLaunchSchemes": [
+  { "name": "方案A", "items": [
+      { "name": "记事本", "path": "notepad.exe", "args": "", "enabled": true },
+      { "name": "计算器", "path": "calc.exe",    "args": "", "enabled": false }
+  ]},
+  { "name": "方案B", "items": [
+      { "name": "画图", "path": "mspaint.exe", "args": "", "enabled": true }
+  ]}
+]</code></pre>
 </section>
 
 <section id="s12">
@@ -629,6 +652,15 @@
 
 <section id="s16">
   <h2>16. 版本变更</h2>
+  <h3>V0.43.0（2027-01-01）</h3>
+  <ul>
+    <li><strong>修复「切回默认扇区」下方说明被截断</strong>：说明标签高度不足（原 3 行高度放 4 行文字），现完整显示四行。</li>
+    <li><strong>统一提示约定：</strong>排查全程序（配置编辑器、场景方案、一键启动、定时任务、硬件信息、命令执行、菜单构建、帮助、自检/自检失败等），普通提示改为轻提示；校验 / 确认类改为警告弹窗；写入失败、启动失败等改为出错弹窗；场景方案窗口不再把提示堆在状态文字条上。</li>
+    <li><strong>场景方案启用改为列表内勾选</strong>：列表第一列带原生复选框，点击即切换启用状态并轻提示；移除右侧「启用此方案」复选框与单独的「启用」文字列，布局更简洁、事件更稳妥。</li>
+    <li><strong>一键启动改为多方案：</strong>新增方案管理（新建 / 重命名 / 删除 / 切换）、<code>quickLaunchSchemes</code> 配置（兼容旧 <code>quickLaunch</code> 并自动迁移为「默认方案」）、托盘多方案子菜单、<code>ql:方案名</code> / <code>quicklaunch:方案名</code> 命令与 <code>LaunchQuickLaunchScheme</code> 函数；「启动全部」改为启动所有方案里勾选的程序。</li>
+    <li><strong>版本与名称：</strong>版本号 0.43.0；目录 <code>TRunnerV0.40</code> → <code>TRunnerV0.43</code>，入口脚本 <code>TRunnerV0.40.ahk</code> → <code>TRunnerV0.43.ahk</code>（<code>TRunner\</code> 数据目录与 <code>Settings.json</code> 不变）。</li>
+    <li>本手册、README、CHANGELOG、示例配置同步更新；内置自检 138 项通过。</li>
+  </ul>
   <h3>V0.42.0（2027-01-01）</h3>
   <ul>
     <li><strong>倒计时浮窗右键菜单</strong>：打开定时任务管理 / 打开配置设置 / 切换显示范围（最近一条、指定任务、全部任务）/ 可拖动 / 鼠标穿透 / 重置位置到右上角 / 关闭倒计时浮窗 / 退出 TRunner…；开启鼠标穿透时也能弹出，状态与定时任务窗口双向同步。</li>
@@ -709,7 +741,7 @@
 
 <section id="s17">
   <h2>17. 目录结构与许可</h2>
-  <pre><code>TRunnerV0.40.ahk          入口（只做 #Include 与启动）
+  <pre><code>TRunnerV0.43.ahk          入口（只做 #Include 与启动）
 Core\                     版本、路径、JSON、GDI+、定时器、电源、图标、配置、菜单构建、自检、日志（Log.ahk）、诊断与看门狗（Diagnostics.ahk）
 UI\                       通知条、渲染（四层分层窗口）、输入（右键状态机与热键）
 Tray\                     托盘菜单与启动流程
@@ -721,7 +753,7 @@ TRunner\                  运行期数据（缓存 / 备份 / 截图 / 日志 lo
   <p>个人自用工具，可自由修改分发。修改后请保留作者与版本信息；二次分发请一并带上本手册。</p>
 </section>
 
-<footer>TRunner V0.42.0 · 使用手册 · 2027-01-01 · 作者 寻月</footer>
+<footer>TRunner V0.43.0 · 使用手册 · 2027-01-01 · 作者 寻月</footer>
 </main>
 </div>
 </body>

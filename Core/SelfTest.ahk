@@ -1,7 +1,7 @@
 ; ============================================================
 ; Core/SelfTest.ahk — 内置自检
 ;
-; 用法：TRunnerV0.40.ahk --selftest
+; 用法：TRunnerV0.43.ahk --selftest
 ; 结果写入 TRunner\selftest.log，同时输出到 stdout。
 ;
 ; 说明：这里只覆盖"纯函数"逻辑（解析、布局、命中判定、提醒触发时刻计算等），
@@ -49,7 +49,7 @@ class TRTest {
 }
 
 ; ------------------------------------------------------------
-; 渲染演示自检：TRunnerV0.40.ahk --demo
+; 渲染演示自检：TRunnerV0.43.ahk --demo
 ; 在屏幕中央强制弹出圆形菜单、点亮一个扇区、画出辅助线，
 ; 截图到 TRunner\Screens\demo.png 后退出。
 ; 用来快速确认四层分层窗口、GDI+ 绘制、图标与文字是否正常。
@@ -361,6 +361,43 @@ RunSelfTest() {
     TRTest.Eq("一键启动 名称缺省取文件名", _ql.Length >= 2 ? _ql[2]["name"] : "", "y.lnk")
     TRTest.Eq("一键启动 enabled=0 解析为否", _ql.Length >= 2 ? _ql[2]["enabled"] : "", false)
     TRTest.Eq("一键启动 缺省数组返回空", LoadQuickLaunchItems(Map()).Length, 0)
+
+    ; ---------- 一键启动多方案（V0.43）----------
+    _schemes := LoadQuickLaunchSchemes(Map("quickLaunchSchemes", [
+        Map("name", "方案A", "items", [
+            Map("name", "记事本", "path", "notepad.exe", "args", "", "enabled", 1),
+            Map("name", "计算器", "path", "calc.exe", "args", "", "enabled", 0)
+        ]),
+        Map("name", "方案B", "items", [
+            Map("name", "画图", "path", "mspaint.exe", "enabled", true)
+        ])
+    ]))
+    TRTest.Eq("一键启动多方案 方案数", _schemes.Length, 2)
+    _s1n := (_schemes.Length >= 1) ? _schemes[1]["name"] : ""
+    _s1cnt := (_schemes.Length >= 1) ? _schemes[1]["items"].Length : 0
+    _s1dis := (_schemes.Length >= 1 && _schemes[1]["items"].Length >= 2) ? _schemes[1]["items"][2]["enabled"] : ""
+    _s2name := (_schemes.Length >= 2) ? _schemes[2]["name"] : ""
+    TRTest.Eq("一键启动多方案 方案A名称", _s1n, "方案A")
+    TRTest.Eq("一键启动多方案 方案A项数", _s1cnt, 2)
+    TRTest.Eq("一键启动多方案 方案A第二项停用", _s1dis, false)
+    TRTest.Eq("一键启动多方案 方案B名称", _s2name, "方案B")
+
+    _legacy := LoadQuickLaunchSchemes(Map("quickLaunch", [
+        Map("name", "记事本", "path", "notepad.exe", "enabled", 1)
+    ]))
+    TRTest.Eq("一键启动多方案 旧版数组→默认方案", _legacy.Length = 1 ? _legacy[1]["name"] : "", "默认方案")
+    TRTest.Eq("一键启动多方案 旧版数组项数", _legacy.Length = 1 ? _legacy[1]["items"].Length : 0, 1)
+
+    _both := LoadQuickLaunchSchemes(Map(
+        "quickLaunch", [Map("name", "旧", "path", "old.exe", "enabled", 1)],
+        "quickLaunchSchemes", [Map("name", "方案A", "items", [Map("name", "新", "path", "new.exe", "enabled", 1)])]))
+    TRTest.Eq("一键启动多方案 新键优先", _both.Length = 1 ? _both[1]["items"][1]["path"] : "", "new.exe")
+
+    TRTest.Eq("一键启动多方案 空旧数组返回空", LoadQuickLaunchSchemes(Map("quickLaunch", [])).Length, 0)
+    _dup := LoadQuickLaunchSchemes(Map("quickLaunchSchemes", [
+        Map("name", "方案A", "items", []), Map("name", "方案A", "items", [])
+    ]))
+    TRTest.Eq("一键启动多方案 重名自动加序号", _dup.Length = 2 ? _dup[2]["name"] : "", "方案A 2")
 
     ; ---------- 输出 ----------
     header := "TRunner " AppVersion " 自检    通过 " TRTest.Passes " / 失败 " TRTest.Fails

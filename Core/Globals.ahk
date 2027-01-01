@@ -113,7 +113,7 @@ PowerMenu := ""
 ProfileMenu := ""
 ; ---------------- 一键启动（托盘「一键启动」子菜单） ----------------
 QuickLaunchMenu := ""            ; 子菜单对象（随托盘菜单存在，原地刷新）
-QuickLaunchItems := []           ; [{name, path, args, enabled}]，来自 Settings.json 的 quickLaunch
+QuickLaunchSchemes := []         ; [{name, items:[{name,path,args,enabled}]}]，来自 quickLaunchSchemes（兼容旧 quickLaunch）
 QuickLaunchMgrGui := ""          ; 管理窗口（单实例）
 PowerTaskType := ""             ; "" | "shutdown" | "restart" | "lock"
 PowerTaskDeadline := 0          ; 锁屏截止 A_TickCount

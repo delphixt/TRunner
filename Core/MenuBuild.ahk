@@ -30,7 +30,7 @@ InvokeBuiltin(funcName, *) {
         %name%()
         return true
     } catch as e {
-        MsgBox("调用内置函数失败：`n" name "`n`n" e.Message, AppName " 错误", "Icon!")
+        MsgBox("调用内置函数失败：`n" name "`n`n" e.Message, AppName " 错误", "IconX")
         return false
     }
 }
@@ -148,7 +148,7 @@ ExecuteSectorAction(sectorNum, showX := "", showY := "") {
             try RunUserCommand(target)
             catch as e {
                 LogErrorExc("ACTION", "run_failed sector=" sectorNum " target=" Log.Clean(target), e)
-                MsgBox("运行失败：`n" target "`n`n" e.Message, AppName " 错误", "Icon!")
+                MsgBox("运行失败：`n" target "`n`n" e.Message, AppName " 错误", "IconX")
             }
             return
         }

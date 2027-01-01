@@ -24,7 +24,7 @@ ShowHelp(*) {
             return
         } catch as e {
             MsgBox("无法打开帮助文档：`n" path "`n`n" e.Message,
-                AppName " " AppVersion, "Icon!")
+                AppName " " AppVersion, "IconX")
             return
         }
     }

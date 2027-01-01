@@ -81,6 +81,12 @@ RunUserCommand(cmd) {
     if (cmd = "")
         return
 
+    ; 一键启动方案命令：ql:方案名（别名 quicklaunch:方案名），扇区与菜单项通用
+    if RegExMatch(cmd, "i)^(?:ql|quicklaunch)\s*[:：]\s*(.*)$", &qlm) {
+        LaunchQuickLaunchScheme(Trim(qlm[1]))
+        return
+    }
+
     ; 整条命令就是一个已存在的文件/文件夹
     if FileExist(cmd) {
         Run('"' cmd '"')
@@ -147,7 +153,7 @@ RunWithErrorHandling(cmd, *) {
     try {
         RunUserCommand(cmd)
     } catch as e {
-        MsgBox("运行失败：`n" cmd "`n`n" e.Message, AppName " 错误", "Icon!")
+        MsgBox("运行失败：`n" cmd "`n`n" e.Message, AppName " 错误", "IconX")
     }
 }
 

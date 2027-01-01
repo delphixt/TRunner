@@ -20,9 +20,7 @@ ProfileMgrState := Map(
     "Name", "",
     "Match", "",
     "Info", "",
-    "Sel", 0,
-    "Bar", "",
-    "EnabledChk", 0)
+    "Sel", 0)
 
 ; JSON 往返做深拷贝：sectors 里是嵌套 Map / Array，浅拷贝会串改
 DeepCopyObject(obj) {
@@ -289,7 +287,7 @@ CmdTargetExists(cmd) {
     c := Trim(String(cmd))
     if (c = "" || c = "---")
         return true
-    if RegExMatch(c, "i)^(https?://|function:|fn:)")
+    if RegExMatch(c, "i)^(https?://|function:|fn:|ql:|quicklaunch:)")
         return true
     p := RegExMatch(c, 'i)^(.+?\.(?:exe|lnk|bat|cmd|msc|ps1))(?:\s|$)', &m) ? m[1] : c
     return FileExist(ExpandEnvPath(p)) ? true : false
@@ -478,10 +476,12 @@ OpenProfileManager(*) {
     g.Add("Text", "x16 y12 w860 c444444",
         "一个「场景方案」= 一套扇区 + 一个匹配条件。前台窗口命中条件时圆盘换用这套扇区，都不命中就用默认扇区。")
 
-    lv := g.Add("ListView", "x16 y40 w452 h372 Grid -Multi", ["方案名", "匹配条件", "扇区数", "启用"])
+    ; V0.43：启用状态改成本机 ListView 原生复选框（勾选列在最左「方案名」列内），
+    ; 只在点击状态图标时读取勾选态写回内存项；与一键启动管理窗口同一套做法。
+    lv := g.Add("ListView", "x16 y40 w452 h392 Grid -Multi Checked", ["方案名", "匹配条件", "扇区数"])
     ; 注意：本机 AHK 2.0.19 的 ListView 不支持 ItemSelect / ItemCheck 事件
     ; （会抛 "Invalid callback function"），实测可用的是 Click / DoubleClick / ItemEdit。
-    lv.OnEvent("Click", (*) => (CommitProfileForm(), OnProfileSelChange(lv, lv.GetNext())))
+    lv.OnEvent("Click", ProfileLVClick)
     lv.OnEvent("DoubleClick", (*) => ProfileEditSectors())
     ProfileMgrState["LV"] := lv
 
@@ -490,37 +490,35 @@ OpenProfileManager(*) {
     ProfileMgrState["Name"] := edtName
 
     g.Add("Text", "x486 y96 w400", "匹配条件（多个用 | 分隔，任一命中即生效）:")
-    edtMatch := g.Add("Edit", "x486 y118 w390 h96 Multi VScroll")
+    edtMatch := g.Add("Edit", "x486 y118 w390 h80 Multi VScroll")
     ProfileMgrState["Match"] := edtMatch
 
-    g.Add("Text", "x486 y220 w400 h40 c666666",
+    hintMatch := g.Add("Text", "x486 y204 w400 h48 c666666",
         "写法：ahk_exe 进程名 / ahk_class 窗口类名 / ahk_title 标题片段，多项用 | 分隔。" . "`n"
         . "例：ahk_exe Code.exe|ahk_class CabinetWClass（进程名见任务管理器「详细信息」）")
+    hintMatch.SetFont("s9", "微软雅黑")
+    hintMatch.Move(486, 204, 400, 48)
 
-    chkEnabled := g.Add("Checkbox", "x486 y266 w400", "启用此方案（参与按前台窗口自动切换；可同时启用多个）")
-    chkEnabled.OnEvent("Click", ProfileEnabledChkChanged)
-    ProfileMgrState["EnabledChk"] := chkEnabled
-
-    info := g.Add("Text", "x486 y292 w400 h22 c666666", "")
+    info := g.Add("Text", "x486 y258 w400 h22 c666666", "")
     ProfileMgrState["Info"] := info
 
-    bSectors := g.Add("Button", "x486 y330 w190 h30", "编辑此方案扇区 →")
-    bDefault := g.Add("Button", "x686 y330 w190 h30", "切回默认扇区")
-    ; V0.42：按钮下方说明这两个按钮的作用（用户反馈不清楚「切回默认扇区」干什么）
-    g.Add("Text", "x486 y366 w400 h46 c666666",
-        "「切回默认扇区」：退出当前方案的扇区编辑，把主配置窗口的列表切回默认扇区（当前方案不会被删除，"
-        . "它的扇区仍原样保留，随时可再点「编辑此方案扇区 →」回来改）。")
+    bSectors := g.Add("Button", "x486 y286 w190 h30", "编辑此方案扇区 →")
+    bDefault := g.Add("Button", "x686 y286 w190 h30", "切回默认扇区")
 
-    bNew := g.Add("Button", "x16 y424 w78", "新建")
+    ; 按钮说明：固定宽高 + s9 字号，四行足够不截断（V0.43 用户反馈最下一行被切）
+    hintButtons := g.Add("Text", "x486 y326 w400 h92 c666666",
+        "「编辑此方案扇区 →」：进入本方案的扇区编辑（主配置窗口标题会写明正在编辑哪个方案，改完点「保存配置」只写回本方案）。`n"
+        . "「切回默认扇区」：退出方案编辑，列表切回默认扇区；本方案不会被删除，扇区原样保留，随时可再点「编辑此方案扇区 →」回来改。")
+    hintButtons.SetFont("s9", "微软雅黑")
+    hintButtons.Move(486, 326, 400, 92)
+
+    bNew := g.Add("Button", "x16 y446 w78", "新建")
     bCopy := g.Add("Button", "x+6 w78", "复制")
     bDel := g.Add("Button", "x+6 w78", "删除")
     bUp := g.Add("Button", "x+16 w78", "上移")
     bDown := g.Add("Button", "x+6 w78", "下移")
     bSave := g.Add("Button", "x+16 w96 Default", "保存")
     bClose := g.Add("Button", "x+6 w78", "关闭")
-
-    bar := g.Add("Text", "x16 y460 w860 h26 c666666", "")
-    ProfileMgrState["Bar"] := bar
 
     bNew.OnEvent("Click", (*) => ProfileNew())
     bCopy.OnEvent("Click", (*) => ProfileCopy())
@@ -536,15 +534,16 @@ OpenProfileManager(*) {
     g.OnEvent("Escape", (*) => CloseProfileManager())
 
     RefreshProfileList()
-    g.Show("w900 h520")
+    g.Show("w900 h500")
 
     if (ProfileMgrState["Items"].Length > 0) {
         lv.Modify(1, "Select Focus Vis")
         OnProfileSelChange(lv, 1)
         if builtinSeeded
-            bar.Text := "已直接给出三个内置场景：Chrome 浏览器 / WPS 办公 / Word/Excel（路径均指向本机真实程序）。可勾选启用（支持同时启用多个，命中哪个用哪套）；点「保存」立即写入配置并生效，无需重载脚本。"
+            ShowInlineToast(g, "已直接给出三个内置场景：Chrome 浏览器 / WPS 办公 / Word/Excel（路径指向本机真实程序）。"
+                . "勾选「方案名」列的复选框可同时启用多个；点「保存」立即写入配置并生效，无需重载脚本。", 3800)
     } else {
-        bar.Text := "还没有场景方案。点「新建」用当前扇区建一套（例如给 VS Code 单独一套）。"
+        ShowInlineToast(g, "还没有场景方案。点「新建」用当前扇区建一套（例如给 VS Code 单独一套）。", 3000)
     }
 }
 
@@ -554,45 +553,38 @@ RefreshProfileList() {
     if !IsObject(lv)
         return
     lv.Delete()
-    idx := 0
     for it in ProfileMgrState["Items"] {
-        idx += 1
         secs := it["sectors"]
         cnt := IsObject(secs) ? MapCount(secs) : 0
         en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
-        lv.Add(, it["name"], it["match"], cnt, en ? "✔" : "")
+        lv.Add(en ? "Check" : "-Check", it["name"], it["match"], cnt)
     }
-    lv.ModifyCol(1, 128)
-    lv.ModifyCol(2, 214)
-    lv.ModifyCol(3, 54)
-    lv.ModifyCol(4, 46)
+    lv.ModifyCol(1, 150)
+    lv.ModifyCol(2, 230)
+    lv.ModifyCol(3, 60)
 }
 
-; 右侧「启用此方案」复选框变化时：立即写回当前项并同步列表「启用」列
-; （此前缺 Change 事件，列表列要等到重开窗口/保存才变，看起来像没勾上）
-ProfileEnabledChkChanged(ctrl, *) {
+; 列表点击：
+;   原生复选框点击后勾选态立即变化 → 与 Items[row]["enabled"] 比对即可知道这次
+;   点击是否切换了启用，不依赖鼠标坐标命中检测（非交互会话 / 高 DPI 都稳）；
+;   其它位置点击则提交右侧表单并把右侧切到选中行。
+ProfileLVClick(lv, row, *) {
     global ProfileMgrState
-    row := ProfileMgrState["Sel"]
-    if (row < 1 || row > ProfileMgrState["Items"].Length)
+    items := ProfileMgrState["Items"]
+    if (row < 1 || row > items.Length)
         return
-    it := ProfileMgrState["Items"][row]
-    en := ctrl.Value ? true : false
-    it["enabled"] := en
-    RefreshProfileRow(row)
-    if IsObject(ProfileMgrState["Bar"])
-        ProfileMgrState["Bar"].Text := "已" (en ? "启用" : "停用") "方案「" it["name"] "」（点「保存」写回配置并立即生效）。"
-}
-
-; 重绘列表某一行的文字与「启用」列（不整表重建，保留当前选中行）
-RefreshProfileRow(row) {
-    global ProfileMgrState
-    lv := ProfileMgrState["LV"]
-    if !IsObject(lv) || row < 1 || row > ProfileMgrState["Items"].Length
-        return
-    it := ProfileMgrState["Items"][row]
-    cnt := IsObject(it["sectors"]) ? MapCount(it["sectors"]) : 0
-    en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
-    try lv.Modify(row, "", it["name"], it["match"], cnt, en ? "✔" : "")
+    CommitProfileForm()          ; 先把右侧表单写回之前选中的行
+    it := items[row]
+    checked := LVRowChecked(lv, row)
+    wasEn := it.Has("enabled") ? (it["enabled"] ? true : false) : true
+    if (checked != wasEn) {
+        it["enabled"] := checked
+        ShowInlineToast(ProfileMgrState["Gui"],
+            "已" (checked ? "启用" : "停用") "方案「" it["name"] "」（点「保存」写回配置并立即生效）。", 2400)
+    }
+    sel := lv.GetNext()
+    if (sel >= 1 && sel <= items.Length)
+        OnProfileSelChange(lv, sel)
 }
 
 OnProfileSelChange(lv, row) {
@@ -603,14 +595,9 @@ OnProfileSelChange(lv, row) {
     it := ProfileMgrState["Items"][row]
     ProfileMgrState["Name"].Value := it["name"]
     ProfileMgrState["Match"].Value := it["match"]
-    if IsObject(ProfileMgrState["EnabledChk"]) {
-        en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
-        try ProfileMgrState["EnabledChk"].Value := en
-    }
     cnt := IsObject(it["sectors"]) ? MapCount(it["sectors"]) : 0
     ProfileMgrState["Info"].Text := "这套方案包含 " cnt " 个扇区"
         . (cnt = 0 ? "（空方案，圆盘会是空白，建议先「新建」而不是清空）" : "")
-    ProfileMgrState["Bar"].Text := ""
 }
 
 ; 把右侧表单写回当前选中项（内存）
@@ -622,8 +609,6 @@ CommitProfileForm() {
     it := ProfileMgrState["Items"][row]
     it["name"] := Trim(ProfileMgrState["Name"].Value)
     it["match"] := Trim(ProfileMgrState["Match"].Value)
-    if IsObject(ProfileMgrState["EnabledChk"])
-        try it["enabled"] := ProfileMgrState["EnabledChk"].Value ? true : false
 }
 
 ValidateProfiles() {
@@ -667,7 +652,7 @@ ProfileNew(*) {
     ProfileMgrState["LV"].Modify(ProfileMgrState["Sel"], "Select Focus Vis")
     OnProfileSelChange(ProfileMgrState["LV"], ProfileMgrState["Sel"])
     try ProfileMgrState["Name"].Focus()
-    ProfileMgrState["Bar"].Text := "已新建方案，请改名称、填匹配条件。"
+    ShowInlineToast(ProfileMgrState["Gui"], "已新建方案，请改名称、填匹配条件。", 2400)
 }
 
 ProfileCopy(*) {
@@ -687,6 +672,7 @@ ProfileCopy(*) {
     RefreshProfileList()
     ProfileMgrState["LV"].Modify(row + 1, "Select Focus Vis")
     OnProfileSelChange(ProfileMgrState["LV"], row + 1)
+    ShowInlineToast(ProfileMgrState["Gui"], "已复制为「" dup["name"] "」，可继续修改名称与匹配条件。", 2400)
 }
 
 ProfileDelete(*) {
@@ -703,11 +689,9 @@ ProfileDelete(*) {
     ProfileMgrState["Name"].Value := ""
     ProfileMgrState["Match"].Value := ""
     ProfileMgrState["Info"].Text := ""
-    if IsObject(ProfileMgrState["EnabledChk"])
-        try ProfileMgrState["EnabledChk"].Value := 0
     if (ProfileMgrState["Sel"] >= 1)
         OnProfileSelChange(ProfileMgrState["LV"], ProfileMgrState["Sel"])
-    ProfileMgrState["Bar"].Text := "已删除方案「" name "」（记得点「保存」写回配置文件）。"
+    ShowInlineToast(ProfileMgrState["Gui"], "已删除方案「" name "」（记得点「保存」写回配置文件）。", 2600)
 }
 
 ProfileMoveUp(*) {
@@ -781,11 +765,6 @@ ProfileEditDefault(*) {
     EditorState.EditingProfile := ""
     RefreshListView()
     UpdateConfigEditorTitle()
-    ; 管理窗口可能已经关闭（控件已销毁），写提示前先确保仍然有效
-    try {
-        if IsObject(ProfileMgrState["Info"]) && WinExist("ahk_id " ProfileMgrState["Info"].Hwnd)
-            ProfileMgrState["Info"].Text := "已切回默认扇区"
-    }
     ShowInlineToast(IsObject(ProfileMgrState["Gui"]) ? ProfileMgrState["Gui"] : EditorState.MainGui,
         "已切回默认扇区，列表现在编辑的是顶层扇区。", 2800)
 }
@@ -813,7 +792,8 @@ ProfileSaveAll(*) {
 
     err := ValidateProfiles()
     if (err != "") {
-        ShowInlineToast(ProfileMgrState["Gui"], err, 3200)
+        OwnedMsgBox(ProfileMgrState["Gui"], "场景方案校验未通过：`n`n" err,
+            AppName " " AppVersion " - 场景方案", "Icon!")
         return
     }
 
@@ -831,14 +811,19 @@ ProfileSaveAll(*) {
     ; 直接写入 Settings.json 并当场应用：不再需要回「配置设置」点保存，
     ; 也不需要重载脚本（ApplyConfigChangesInPlace 会重新加载配置、切换场景并刷新托盘菜单）
     if !SaveProfilesToDisk() {
-        ProfileMgrState["Bar"].Text := "写入配置文件失败（详情见 error.log），请检查文件是否被占用后重试。"
-        ShowInlineToast(ProfileMgrState["Gui"], "场景方案写入配置文件失败，请稍后重试。", 3200)
+        OwnedMsgBox(ProfileMgrState["Gui"],
+            "场景方案写入配置文件失败（详情见 TRunner\error.log）。`n`n请检查 Settings.json 是否被占用后重试。",
+            AppName " " AppVersion " - 场景方案", "IconX")
         return
     }
 
-    ProfileMgrState["Bar"].Text := "已保存并立即生效：共 " ProfileMgrState["Items"].Length
-        . " 个场景方案；切到匹配的窗口圆盘自动换用对应扇区，无需重载脚本。"
-    ShowInlineToast(ProfileMgrState["Gui"], "场景方案已保存并立即生效（无需重载脚本）。", 3000)
+    enCount := 0
+    for it in ProfileMgrState["Items"]
+        if (it.Has("enabled") ? it["enabled"] : true)
+            enCount += 1
+    ShowInlineToast(ProfileMgrState["Gui"],
+        "场景方案已保存并立即生效：共 " ProfileMgrState["Items"].Length " 个方案，其中 "
+        . enCount " 个已启用（无需重载脚本）。", 3200)
 }
 
 ; 把场景方案直接写入 Settings.json（备份 + 临时文件校验 + 原子覆盖），

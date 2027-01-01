@@ -1,5 +1,5 @@
 ; ============================================================
-; TRunner V0.40.2 — 圆形快捷菜单
+; TRunner V0.43.0 — 圆形快捷菜单
 ; 入口文件：只做 #Include 组装与启动调用，不含业务逻辑
 ;
 ; 目录结构
@@ -9,7 +9,7 @@
 ;   Editor\     配置编辑器
 ;   Features\   各功能模块（按领域分子目录）
 ;
-; 自检：TRunnerV0.40.ahk --check  仅加载并做语法校验后立即退出
+; 自检：TRunnerV0.43.ahk --check  仅加载并做语法校验后立即退出
 ; ============================================================
 
 #Requires AutoHotkey v2.0
@@ -99,7 +99,7 @@ if (A_Args.Length && String(A_Args[1]) = "--hiddenmgr") {
 }
 
 ; ---- 程序快速搜索界面自检（诊断用）：默认高度、无标题栏、展开/收起 ----
-; 用法：TRunnerV0.40.ahk --quicksearch   结果写 TRunner\quicksearch.log
+; 用法：TRunnerV0.43.ahk --quicksearch   结果写 TRunner\quicksearch.log
 if (A_Args.Length && String(A_Args[1]) = "--quicksearch") {
     try {
         global InstalledAppsGui, InstalledAppsEdit, QuickSearchShownAt
@@ -163,7 +163,7 @@ if (A_Args.Length && String(A_Args[1]) = "--traytrace") {
 }
 
 ; ---- 看门狗自愈自检（诊断用）：模拟"右键抬起丢失"留下的卡死状态，看门狗应自动复位 ----
-; 用法：TRunnerV0.40.ahk --watchdogtest   结果写 TRunner\watchdog.log
+; 用法：TRunnerV0.43.ahk --watchdogtest   结果写 TRunner\watchdog.log
 if (TRModeArg() = "--watchdogtest") {
     Sleep 700
     lg := TRStatePath("watchdog.log")
@@ -205,7 +205,7 @@ if (TRModeArg() = "--watchdogtest") {
 }
 
 ; ---- 定时提示界面自检（诊断用）----
-; 用法：TRunnerV0.40.ahk --alertui   结果写 TRunner\alert.log
+; 用法：TRunnerV0.43.ahk --alertui   结果写 TRunner\alert.log
 if (A_Args.Length && String(A_Args[1]) = "--alertui") {
     Sleep 300
     lg := TRStatePath("alert.log")
@@ -248,7 +248,7 @@ if (A_Args.Length && String(A_Args[1]) = "--alertui") {
 }
 
 ; ---- 倒计时浮窗自检（V0.31 诊断用）：九宫格定位 + 内容 + 截图 ----
-; 用法：TRunnerV0.40.ahk --counttest   结果写 TRunner\count.log
+; 用法：TRunnerV0.43.ahk --counttest   结果写 TRunner\count.log
 if (A_Args.Length && String(A_Args[1]) = "--counttest") {
     Sleep 300
     lg := TRStatePath("count.log")
@@ -293,7 +293,7 @@ if (A_Args.Length && String(A_Args[1]) = "--counttest") {
 }
 
 ; ---- 倒计时多任务自检（V0.31.1 诊断用）：全部任务 / 指定任务两种范围截图 ----
-; 用法：TRunnerV0.40.ahk --countmulti   结果写 TRunner\countmulti.log
+; 用法：TRunnerV0.43.ahk --countmulti   结果写 TRunner\countmulti.log
 if (A_Args.Length && String(A_Args[1]) = "--countmulti") {
     Sleep 300
     lg := TRStatePath("countmulti.log")
@@ -332,7 +332,7 @@ if (A_Args.Length && String(A_Args[1]) = "--countmulti") {
 }
 
 ; ---- 定时任务界面自检（V0.31 诊断用）：管理窗口 + 编辑器截图 ----
-; 用法：TRunnerV0.40.ahk --taskui   截图与信息写 TRunner\taskui.log / Screens
+; 用法：TRunnerV0.43.ahk --taskui   截图与信息写 TRunner\taskui.log / Screens
 if (A_Args.Length && String(A_Args[1]) = "--taskui") {
     Sleep 300
     lg := TRStatePath("taskui.log")
@@ -370,7 +370,7 @@ if (A_Args.Length && String(A_Args[1]) = "--taskui") {
 }
 
 ; ---- 定时提示调度自检（诊断用）：造一条 1 分钟后触发的内存规则，等它真的响 ----
-; 用法：TRunnerV0.40.ahk --alertfire   结果写 TRunner\alertfire.log（约 90 秒）
+; 用法：TRunnerV0.43.ahk --alertfire   结果写 TRunner\alertfire.log（约 90 秒）
 if (A_Args.Length && String(A_Args[1]) = "--alertfire") {
     Sleep 300
     lg := TRStatePath("alertfire.log")
@@ -412,7 +412,7 @@ if (A_Args.Length && String(A_Args[1]) = "--alertfire") {
 }
 
 ; ---- 强提示自检（诊断用）：弹出中央大卡片，记录窗口状态后关闭 ----
-; 用法：TRunnerV0.40.ahk --strongtest   结果写 TRunner\strong.log
+; 用法：TRunnerV0.43.ahk --strongtest   结果写 TRunner\strong.log
 if (A_Args.Length && String(A_Args[1]) = "--strongtest") {
     Sleep 300
     lg := TRStatePath("strong.log")
@@ -440,7 +440,7 @@ if (A_Args.Length && String(A_Args[1]) = "--strongtest") {
 }
 
 ; ---- 定时提示「整点/指定时刻」链路自检（诊断用）----
-; 用法：TRunnerV0.40.ahk --alertmode hourly   或   --alertmode times
+; 用法：TRunnerV0.43.ahk --alertmode hourly   或   --alertmode times
 ; 说明：不打开管理界面，直接依赖启动时的调度（复现"设置完关掉界面就不响"的场景）
 ; 结果写 TRunner\alertmode.log
 if (A_Args.Length && String(A_Args[1]) = "--alertmode") {
@@ -489,7 +489,7 @@ if (A_Args.Length && String(A_Args[1]) = "--alertmode") {
 }
 
 ; ---- 界面内轻提示自检（诊断用）：造一个宿主窗口，验证 Toast 居中且可见 ----
-; 用法：TRunnerV0.40.ahk --toasttest   结果写 TRunner\toast.log 并截图
+; 用法：TRunnerV0.43.ahk --toasttest   结果写 TRunner\toast.log 并截图
 if (A_Args.Length && String(A_Args[1]) = "--toasttest") {
     Sleep 300
     lg := TRStatePath("toast.log")
@@ -518,7 +518,7 @@ if (A_Args.Length && String(A_Args[1]) = "--toasttest") {
 }
 
 ; ---- 色块刷新自检（诊断用）：验证换色后色块像素真的变了 ----
-; 用法：TRunnerV0.40.ahk --colortest   结果写 TRunner\color.log 并截图
+; 用法：TRunnerV0.43.ahk --colortest   结果写 TRunner\color.log 并截图
 if (A_Args.Length && String(A_Args[1]) = "--colortest") {
     Sleep 300
     lg := TRStatePath("color.log")
@@ -557,7 +557,7 @@ if (A_Args.Length && String(A_Args[1]) = "--colortest") {
 }
 
 ; ---- 通知条关闭按钮自检（诊断用）：鼠标移上去应出现叉号且可点 ----
-; 用法：TRunnerV0.40.ahk --toastclose   结果写 TRunner\toastclose.log 并截图
+; 用法：TRunnerV0.43.ahk --toastclose   结果写 TRunner\toastclose.log 并截图
 if (A_Args.Length && String(A_Args[1]) = "--toastclose") {
     Sleep 300
     lg := TRStatePath("toastclose.log")
@@ -608,7 +608,7 @@ if (A_Args.Length && String(A_Args[1]) = "--demo") {
 }
 
 ; ---- 场景方案窗口自检：打开编辑器 → 场景方案管理 → 新建一个方案（不保存）并截图 ----
-; 用法：TRunnerV0.40.ahk --profileopen   结果写 TRunner\profile.log
+; 用法：TRunnerV0.43.ahk --profileopen   结果写 TRunner\profile.log
 if (A_Args.Length && String(A_Args[1]) = "--profileopen") {
     Sleep 400
     lg := TRStatePath("profile.log")
@@ -640,7 +640,7 @@ if (A_Args.Length && String(A_Args[1]) = "--profileopen") {
 }
 
 ; ---- 配置编辑器自检（诊断用）：打开主窗口与全局设置，记录控件数与尺寸 ----
-; 用法：TRunnerV0.40.ahk --editoropen   结果写 TRunner\editor.log
+; 用法：TRunnerV0.43.ahk --editoropen   结果写 TRunner\editor.log
 if (A_Args.Length && String(A_Args[1]) = "--editoropen") {
     Sleep 400
     lg := TRStatePath("editor.log")

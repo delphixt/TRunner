@@ -1,4 +1,4 @@
-# TRunner V0.40 — 右键一拖，圆形直达
+# TRunner V0.43 — 右键一拖，圆形直达
 
 ![TRunner 宣传海报](docs/images/poster.png)
 
@@ -19,10 +19,10 @@ AutoHotkey v2.0 编写的 Windows 圆形快捷菜单工具：按住鼠标右键�
 
 | 项目 | 内容 |
 | --- | --- |
-| 版本 | 0.42.0（2027-01-01） |
+| 版本 | 0.43.0（2027-01-01） |
 | 作者 | 寻月 |
 | 运行环境 | Windows 10 / 11，AutoHotkey v2.0.19+（32/64 位均可） |
-| 入口 | `TRunnerV0.40.ahk` |
+| 入口 | `TRunnerV0.43.ahk` |
 | 数据目录 | `<脚本目录>\TRunner\` |
 | 手册 | `docs\TRunner使用手册.html`（托盘「帮助」直接打开） |
 
@@ -55,6 +55,7 @@ AutoHotkey v2.0 编写的 Windows 圆形快捷菜单工具：按住鼠标右键�
 2.2 **V0.31.2 / V0.31.3 修复**：开机启动改为快捷方式直接用 AutoHotkey64.exe 加载本脚本并清理旧版 HKCU Run 遗留项；修复呼出圆形菜单瞬间上方闪现旧辅助线。
 2.3 **V0.31.4 可观测性**：新增结构化运行日志 `TRunner\logs\trunner.log`（分级 / 缓冲 / 轮转 / 错误镜像）与 500ms 输入看门狗；右键拖动的每个分支、菜单开关、慢操作、未捕获异常都会留痕；若系统卡顿导致"右键抬起"丢失、菜单卡住点不动，看门狗会在约 1 秒内记录现场并自动复位。
 2.4 **V0.40.0 版本升级**：版本号由 V0.31.4 升为 **V0.40.0**，目录与入口脚本更名为 `TRunnerV0.40` / `TRunnerV0.40.ahk`；合并 0.31.4 的日志与看门狗、JSON 解析器布尔字面量修复（`true` / `false` / `null` 不再导致整份 `Settings.json` 加载失败）；关于窗口、使用手册、CHANGELOG 与全部代码注释同步更新。旧版 `TRunnerV0.31` 目录与其 0.31.3 备份 zip 原样保留。
+2.5 **V0.43.0 版本升级**：版本号由 0.42.0 升为 **0.43.0**，目录更名为 `TRunnerV0.43`、入口脚本更名为 `TRunnerV0.43.ahk`；场景方案改为列表内原生复选框启用、全部提示改轻提示 / 警告 / 出错弹窗；一键启动支持多方案（`quickLaunchSchemes`，扇区/菜单写 `ql:方案名` 调用）；开机启动快捷方式在下次切换开机启动时自动指向新脚本路径。
 3. **扇区图标三档**（V0.31）：全局设置里可选小 / 中 / 大（16 / 22 / 28px 上限），仍按环宽和扇区剩余空间自适应。
 4. **配置编辑器「置顶」「置底」**：主列表与菜单项列表都支持一键把条目移到第一位 / 最后一位，其余条目自动顺延并重排编号。
 5. **保存反馈**：保存配置成功在窗口内弹轻提示（含备份文件名），失败才用带 owner 的全局警告框。
@@ -66,8 +67,8 @@ AutoHotkey v2.0 编写的 Windows 圆形快捷菜单工具：按住鼠标右键�
 ## 2. 目录结构
 
 ```
-TRunnerV0.40\
-├─ TRunnerV0.40.ahk          入口：只做 #Include 组装 + 启动 + 自检分支
+TRunnerV0.43\
+├─ TRunnerV0.43.ahk          入口：只做 #Include 组装 + 启动 + 自检分支
 ├─ Settings.example.json     脱敏示例配置（复制改名为 Settings.json 使用）
 ├─ icons\                    图标资源（.ico，21 个）
 ├─ Core\                     与界面无关的基础设施
@@ -133,9 +134,9 @@ TRunner\
 
 **首次安装**
 
-1. 把整个 `TRunnerV0.40` 目录放到任意位置（例如 `C:\APP\AutoHotkeyScripts\`）。
+1. 把整个 `TRunnerV0.43` 目录放到任意位置（例如 `C:\APP\AutoHotkeyScripts\`）。
 2. 仓库不附带个人 `Settings.json`，首次使用请把 `Settings.example.json` 复制改名为 `Settings.json`（里面是 16 个通用示例扇区，默认两层布局：内环 1~8、外环 9~16，可在配置编辑器里改成自己的）。
-3. 双击 `TRunnerV0.40.ahk` 运行（需已安装 AutoHotkey v2）。
+3. 双击 `TRunnerV0.43.ahk` 运行（需已安装 AutoHotkey v2）。
 4. 托盘菜单 →「关于」→「开机自启」可加入启动项。
 
 **从旧版本升级**
@@ -200,7 +201,7 @@ TRunner\
 - 鼠标悬停 Tooltip 显示多行状态：版本号、状态、鼠标监控、当前场景方案；**只列出已开启的功能** —— 开机启动、阻止熄屏、定时任务（显示"N 条已启用"以及"下次 HH:MM:SS 任务名"），没开启就整行不出现。
 - 关机子菜单里原来的「定时关机 / 定时重启 / 定时锁屏」三项已并入「定时任务…」，这里只留「取消系统关机/重启」。
 - 「暂停脚本」「暂停鼠标监控」「开机启动」「阻止熄屏」是勾选态，随状态自动更新。
-- **「一键启动」子菜单（V0.40.1）**：位于「开机启动」下方。点击子菜单第一项「▶ 立即启动全部」一次性启动所有已勾选的待启动程序；下面逐项列出待启动程序，点击条目即切换勾选（勾上的才参与批量启动）；「管理待启动程序…」打开管理窗口，可添加 EXE/快捷方式/批处理/文件、编辑名称/路径/启动参数、勾选、删除、上移下移。数据保存在 `Settings.json` 的 `quickLaunch` 数组，查看即可移植。
+- **「一键启动」子菜单（V0.40.1，V0.43 多方案）**：位于「开机启动」下方。只有一个方案时保持旧版扁平外观（「▶ 立即启动」+ 程序勾选列表 + 「管理待启动程序…」）；有**多个启动方案**时，每个方案是一个子菜单（子菜单名 = 方案名，如「方案A」「方案B」），子菜单内第一项「▶ 立即启动方案」只启动本方案里已勾选的程序，下面是本方案的程序勾选列表。管理窗口顶部用「启动方案」下拉切换、可「新建方案… / 重命名… / 删除方案」，再维护该方案的程序列表（添加 EXE/快捷方式/批处理/文件、编辑名称/路径/启动参数、勾选、删除、上移下移）。数据保存在 `Settings.json` 的 `quickLaunchSchemes` 数组（旧版 `quickLaunch` 扁平数组自动按「默认方案」读取，保存时改为新结构）。在扇区「运行命令」或菜单项命令里写 `ql:方案名`（如 `ql:方案A`，别名 `quicklaunch:方案A`，不区分大小写）即可一键启动对应方案里已勾选的程序。
 
 ### 4.4 配置编辑器
 
@@ -235,8 +236,8 @@ TRunner\
 窗口里能做的事：
 
 - **内置三个场景开箱即用**：配置里还没有 `profiles` 时，运行时直接启用、窗口列表也直接给出 **Chrome 浏览器 / WPS 办公 / Word/Excel** 三个场景（不再叫「案例」）。运行路径按本机实际安装解析：Chrome 走注册表 `App Paths`，WPS 支持新版 `WPS Office\<版本>\office6` 目录并定位 `ksolaunch.exe`，Word/Excel 在装了微软 Office 时用 Office、没装时自动落到 WPS 文字 / 表格；旧版保存过的「案例：…」方案打开时自动改名、对齐匹配条件并修复失效路径。
-- **可同时启用多个方案（V0.41）**：列表新增「启用」列、右侧新增「启用此方案」复选框（`profiles[].enabled`，缺省为启用）。所有已启用方案一起参与自动匹配，按列表顺序从上往下**命中哪个就用哪套扇区**；一个都没命中（或全部停用）时回落到默认扇区。托盘「场景方案」菜单同样可勾选启用 / 停用多个方案。
-- **启用状态即时同步（V0.42）**：勾选 / 取消勾选右侧「启用此方案」后，列表中该行的「启用」列立刻显示 / 消失 ✔，不再要等重开窗口或保存；「切回默认扇区」按钮下方补充了按钮作用说明（退出当前方案的扇区编辑，列表切回默认扇区，不删除方案）。
+- **可同时启用多个方案（V0.41，V0.43 改为列表内勾选）**：列表「方案名」列前自带原生复选框，直接点击即可启用 / 停用该方案（`profiles[].enabled`，缺省为启用），点「保存」写回配置并立即生效。所有已启用方案一起参与自动匹配，按列表顺序从上往下**命中哪个就用哪套扇区**；一个都没命中（或全部停用）时回落到默认扇区。托盘「场景方案」菜单同样可勾选启用 / 停用多个方案。V0.43 去掉了右侧的「启用此方案」复选框与列表的「启用」文字列：勾选状态只由列表内复选框表达，不再有两套状态需要同步（技术方案沿用本机 2.0.19 已实测可用的 ListView 原生 `Checked` 样式，点击后在 `Click` 事件里读取 `LVM_GETITEMSTATE` 与内存状态比对写回，与「管理待启动程序」窗口同一套做法）。
+- **窗口提示与全程序约定一致（V0.43）**：场景方案窗口不再用窗口底部的状态文字条——「已新建 / 已删除 / 已启用 / 已停用 / 已保存 / 已切回默认」等普通提示一律改为窗口中央的**轻提示**；「方案校验未通过」这类阻断保存的严重问题用带 owner 的**警告弹窗**（`Icon!`）；写入配置文件失败用带 owner 的**出错弹窗**（`IconX`）。右侧按钮下方常驻说明文字加高加宽（s9 字号，固定 400×92），不再被截断。
 - **标题栏标明正在编辑哪个方案（V0.42）**：主配置窗口标题常驻显示「配置设置【正在编辑场景方案：xxx 的扇区】」或「【正在编辑：默认扇区】」；保存成功的窗口内轻提示也会明确写「已保存【场景方案：xxx】的扇区（N 个）」或「已保存【默认扇区】」。切换方案 / 方案改名 / 切回默认 / 重新打开窗口都会同步刷新标题（不额外弹窗确认，避免打断连续保存）。
 - **修复「点编辑此方案扇区，窗口消失什么都不显示」**：关闭场景方案窗口后会把主配置窗口重新显示并激活到前台（此前只解除禁用，主窗口可能被压在别的窗口后面，看起来像窗口消失）；从托盘进入同样正常。
 - **修复场景切换与画面不一致**：菜单弹出前按当前前台窗口重新匹配并重建扇区图层；运行时每次窗口切换都会同步刷新托盘「场景方案」菜单与提示文字，避免刚切窗口就拖动时画面还是旧方案、执行却按新方案（或反过来）。
@@ -383,16 +384,27 @@ TRunner\
 | `guideWidth` | 3 | **新增** 辅助线宽度 |
 | `guideCenterRadius` | 3 | **新增** 辅助线中心点半径 |
 
-`quickLaunch`（V0.40.1，可选）是托盘「一键启动」子菜单的待启动程序列表：
+`quickLaunchSchemes`（V0.43，可选）是托盘「一键启动」的启动方案列表；每个方案有名称与自己的程序列表：
 
 ```json
-"quickLaunch": [
-  { "name": "记事本", "path": "C:\\Windows\\notepad.exe", "args": "", "enabled": 1 },
-  { "name": "微信", "path": "C:\\Program Files\\Tencent\\WeChat\\WeChat.exe", "args": "", "enabled": 0 }
+"quickLaunchSchemes": [
+  {
+    "name": "方案A",
+    "items": [
+      { "name": "记事本", "path": "C:\\Windows\\notepad.exe", "args": "", "enabled": 1 },
+      { "name": "计算器", "path": "C:\\Windows\\System32\\calc.exe", "args": "", "enabled": 0 }
+    ]
+  },
+  {
+    "name": "方案B",
+    "items": [
+      { "name": "画图", "path": "C:\\Windows\\System32\\mspaint.exe", "args": "", "enabled": 1 }
+    ]
+  }
 ]
 ```
 
-`enabled` 为 1 才会被「▶ 立即启动全部」启动；在子菜单里点击程序项即可切换勾选并写回配置。一般用「管理待启动程序…」窗口维护，不需要手工编辑。
+`enabled` 为 1 才会被该方案的「立即启动」启动；在托盘子菜单里点击程序项即可切换勾选并写回配置。扇区（类型「运行命令」）或菜单项的命令写成 `ql:方案A` / `ql:方案B` 即可启动对应方案里已勾选的程序。方案名不能重复（扇区命令按名称查找，不区分大小写）；至少要保留一个方案。旧版顶层 `quickLaunch` 扁平数组仍会被读取为「默认方案」，保存时改写为新结构并移除旧键。一般用「管理待启动程序…」窗口维护，不需要手工编辑。
 
 `TRunner\Alerts.json` 是定时任务的持久化文件，由「定时任务…」界面维护，通常不需要手工编辑。结构：
 
@@ -426,32 +438,32 @@ TRunner\
 脚本支持以下命令行参数，便于升级后快速验证：
 
 ```
-AutoHotkey64.exe TRunnerV0.40.ahk --check       仅加载并做语法校验，立即退出（语法错误返回 2）
-AutoHotkey64.exe TRunnerV0.40.ahk --selftest    运行内置自检，全通过返回 0，结果写入 TRunner\selftest.log
-AutoHotkey64.exe TRunnerV0.40.ahk --demo        弹出一次圆形菜单并截图到 TRunner\Screens\demo.png
-AutoHotkey64.exe TRunnerV0.40.ahk --demo 20     同上，但临时用 20 号字，用来检查放大字号后扇区名是否被裁
-AutoHotkey64.exe TRunnerV0.40.ahk --demo 12 dump  同上，并把每个扇区的字号/可用宽度/折行结果写入 TRunner\layout.log
-AutoHotkey64.exe TRunnerV0.40.ahk --diag        启动异常时不弹窗，只写日志（适合开机自启排错）
-AutoHotkey64.exe TRunnerV0.40.ahk --editoropen  打开配置编辑器与全局设置，把控件数/尺寸写入 TRunner\editor.log
-AutoHotkey64.exe TRunnerV0.40.ahk --profileopen 打开场景方案窗口、新建一套方案（不落盘）并截图，结果写 TRunner\profile.log
-AutoHotkey64.exe TRunnerV0.40.ahk --traytrace   构建托盘菜单，把默认项与 Tooltip 写入 TRunner\tray.log
-AutoHotkey64.exe TRunnerV0.40.ahk --alertui     打开定时任务界面，记录列表状态列与通知窗口可见性
-AutoHotkey64.exe TRunnerV0.40.ahk --alertfire   造一条 1 分钟后触发的任务，实测定时链路（约 100 秒）
-AutoHotkey64.exe TRunnerV0.40.ahk --strongtest  弹一次强提示卡片，记录窗口样式并截图 TRunner\Screens\strongtest.png
-AutoHotkey64.exe TRunnerV0.40.ahk --alertmode hourly|times  不打开界面直接等一次真实触发（复现"启动即调度"）
-AutoHotkey64.exe TRunnerV0.40.ahk --taskui      打开定时任务管理窗与编辑器，各截一张图，结果写 TRunner\taskui.log
-AutoHotkey64.exe TRunnerV0.40.ahk --counttest   逐一定位倒计时浮窗的九个锚点、读扩展样式并截图，结果写 TRunner\count.log
-AutoHotkey64.exe TRunnerV0.40.ahk --countmulti  按全部 / 指定 / 最近一条三种范围渲染倒计时并截图，写 TRunner\countmulti.log
-AutoHotkey64.exe TRunnerV0.40.ahk --toasttest   验证界面内轻提示是否居中显示并截图
-AutoHotkey64.exe TRunnerV0.40.ahk --toastclose  验证通知条悬停出叉、点叉即关，结果写 TRunner\toastclose.log
-AutoHotkey64.exe TRunnerV0.40.ahk --colortest   验证色块取色后真的换色（逐次读像素），结果写 TRunner\color.log
-AutoHotkey64.exe TRunnerV0.40.ahk --watchdogtest 模拟"右键抬起丢失"的卡死状态，验证看门狗自动复位，结果写 TRunner\watchdog.log
-AutoHotkey64.exe TRunnerV0.40.ahk --log=debug    以 DEBUG（或 trace / info / warn / error）级别写本次会话日志，不改 Settings.json
+AutoHotkey64.exe TRunnerV0.43.ahk --check       仅加载并做语法校验，立即退出（语法错误返回 2）
+AutoHotkey64.exe TRunnerV0.43.ahk --selftest    运行内置自检，全通过返回 0，结果写入 TRunner\selftest.log
+AutoHotkey64.exe TRunnerV0.43.ahk --demo        弹出一次圆形菜单并截图到 TRunner\Screens\demo.png
+AutoHotkey64.exe TRunnerV0.43.ahk --demo 20     同上，但临时用 20 号字，用来检查放大字号后扇区名是否被裁
+AutoHotkey64.exe TRunnerV0.43.ahk --demo 12 dump  同上，并把每个扇区的字号/可用宽度/折行结果写入 TRunner\layout.log
+AutoHotkey64.exe TRunnerV0.43.ahk --diag        启动异常时不弹窗，只写日志（适合开机自启排错）
+AutoHotkey64.exe TRunnerV0.43.ahk --editoropen  打开配置编辑器与全局设置，把控件数/尺寸写入 TRunner\editor.log
+AutoHotkey64.exe TRunnerV0.43.ahk --profileopen 打开场景方案窗口、新建一套方案（不落盘）并截图，结果写 TRunner\profile.log
+AutoHotkey64.exe TRunnerV0.43.ahk --traytrace   构建托盘菜单，把默认项与 Tooltip 写入 TRunner\tray.log
+AutoHotkey64.exe TRunnerV0.43.ahk --alertui     打开定时任务界面，记录列表状态列与通知窗口可见性
+AutoHotkey64.exe TRunnerV0.43.ahk --alertfire   造一条 1 分钟后触发的任务，实测定时链路（约 100 秒）
+AutoHotkey64.exe TRunnerV0.43.ahk --strongtest  弹一次强提示卡片，记录窗口样式并截图 TRunner\Screens\strongtest.png
+AutoHotkey64.exe TRunnerV0.43.ahk --alertmode hourly|times  不打开界面直接等一次真实触发（复现"启动即调度"）
+AutoHotkey64.exe TRunnerV0.43.ahk --taskui      打开定时任务管理窗与编辑器，各截一张图，结果写 TRunner\taskui.log
+AutoHotkey64.exe TRunnerV0.43.ahk --counttest   逐一定位倒计时浮窗的九个锚点、读扩展样式并截图，结果写 TRunner\count.log
+AutoHotkey64.exe TRunnerV0.43.ahk --countmulti  按全部 / 指定 / 最近一条三种范围渲染倒计时并截图，写 TRunner\countmulti.log
+AutoHotkey64.exe TRunnerV0.43.ahk --toasttest   验证界面内轻提示是否居中显示并截图
+AutoHotkey64.exe TRunnerV0.43.ahk --toastclose  验证通知条悬停出叉、点叉即关，结果写 TRunner\toastclose.log
+AutoHotkey64.exe TRunnerV0.43.ahk --colortest   验证色块取色后真的换色（逐次读像素），结果写 TRunner\color.log
+AutoHotkey64.exe TRunnerV0.43.ahk --watchdogtest 模拟"右键抬起丢失"的卡死状态，验证看门狗自动复位，结果写 TRunner\watchdog.log
+AutoHotkey64.exe TRunnerV0.43.ahk --log=debug    以 DEBUG（或 trace / info / warn / error）级别写本次会话日志，不改 Settings.json
 ```
 
 - 启动失败会写入 `TRunner\logs\trunner.log` 与 `TRunner\error.log`（含调用栈）。
 - 圆形菜单不出现时：先试 `Win + Alt + F5` 强制刷新，仍无效则托盘「重载脚本」。
-- 内置自检覆盖 JSON、颜色解析、时间解析、四种触发方式的触发点计算、六种动作与旧字段兼容、图标档位、倒计时九宫格、图标路径规范化、环/扇区几何与命中判定（含取消半径 6 项回归用例）、日志级别解析与单行化、JSON 字面量解析等，共 128 项。
+- 内置自检覆盖 JSON、颜色解析、时间解析、四种触发方式的触发点计算、六种动作与旧字段兼容、图标档位、倒计时九宫格、图标路径规范化、环/扇区几何与命中判定（含取消半径 6 项回归用例）、日志级别解析与单行化、JSON 字面量解析等，共 138 项（V0.43 新增一键启动多方案解析 8 项）。
 
 ### 6.1 运行日志怎么用
 
@@ -604,7 +616,19 @@ V0.31 是在 V0.29 副本上做的增量版本（V0.30 目录原样保留）。
 
 新增诊断参数：`--taskui`（打开管理窗 + 编辑器并截图，写 `taskui.log`）、`--counttest`（九宫格逐一定位 + 窗口扩展样式 + 截图，写 `count.log`）。
 
-### 8.7 V0.40 的变化
+### 8.7 V0.43 的变化
+
+| 项目 | 0.42.0 | 0.43.0 |
+| --- | --- | --- |
+| 版本 / 目录 / 入口 | 0.42.0，`TRunnerV0.40` / `TRunnerV0.40.ahk` | **0.43.0**，`TRunnerV0.43` / `TRunnerV0.43.ahk` |
+| 场景方案启用 | 右侧「启用此方案」复选框 + 列表「启用」文字列 | **列表内原生复选框**（方案名列左侧），去掉右侧复选框与「启用」文字列 |
+| 场景方案提示 | 窗口底部状态文字条 + 右侧 info 文字 | **轻提示**（普通反馈）+ 带 owner 警告弹窗（校验失败）+ 出错弹窗（写盘失败）；去掉底部状态条 |
+| 按钮说明文字 | 400×46，末行被裁 | 400×92（s9 字号），四行完整显示 |
+| 一键启动 | 单个扁平列表 `quickLaunch` | **多方案** `quickLaunchSchemes`（托盘按方案子菜单、管理窗口方案下拉/新建/重命名/删除）；扇区/菜单命令 `ql:方案名` |
+| 全局提示约定 | 个别失败提示用 `Icon!`、重载失败用 TrayTip | 统一：普通→轻提示/通知条；阻断性校验/删除确认→警告弹窗 `Icon!`；保存/运行/解析失败→出错弹窗 `IconX`；重载失败→错误通知条 |
+| 自检 | 128 项 | **138 项** |
+
+### 8.8 V0.40 的变化
 
 | 项目 | V0.31.4 | V0.40.0 |
 | --- | --- | --- |
