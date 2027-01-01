@@ -29,7 +29,7 @@ RefreshQuickLaunchMenu() {
     try QuickLaunchMenu.Delete()
 
     QuickLaunchMenu.Add("▶ 立即启动全部", (*) => LaunchQuickLaunchAll())
-    try QuickLaunchMenu.SetIcon("▶ 立即启动全部", "shell32.dll", 137)
+    try QuickLaunchMenu.SetIcon("▶ 立即启动全部", "imageres.dll", 281)
     QuickLaunchMenu.Add()
 
     used := Map()
@@ -51,7 +51,7 @@ RefreshQuickLaunchMenu() {
         }
         used[StrLower(label)] := 1
 
-        QuickLaunchMenu.Add(label, ToggleQuickLaunchItem.Bind(idx))
+        QuickLaunchMenu.Add(label, ToggleQuickLaunchItem.Bind(idx, label))
         if (item["enabled"]) {
             try QuickLaunchMenu.Check(label)
         } else {
@@ -70,20 +70,32 @@ RefreshQuickLaunchMenu() {
 }
 
 ; 子菜单点击程序项：切换是否参与「立即启动全部」，并立即写回配置
-ToggleQuickLaunchItem(idx, *) {
-    global QuickLaunchItems
+; 注意：菜单正在显示时不能对它做结构性重建（UpdateTrayStatus 会经
+; RefreshQuickLaunchMenu 执行 Delete/Add），否则 Windows 视为菜单结构已变，
+; 点击后菜单不会消失。因此这里只就地翻转勾选状态，托盘状态延迟到菜单关闭后再刷新。
+ToggleQuickLaunchItem(idx, label, *) {
+    global QuickLaunchItems, QuickLaunchMenu
     if (idx < 1 || idx > QuickLaunchItems.Length)
         return
     QuickLaunchItems[idx]["enabled"] := !QuickLaunchItems[idx]["enabled"]
-    if !SaveQuickLaunchConfig()
+    if !SaveQuickLaunchConfig() {
         QuickLaunchItems[idx]["enabled"] := !QuickLaunchItems[idx]["enabled"]
-    StatusOrRefresh()
+        return
+    }
+    if IsObject(QuickLaunchMenu) {
+        try {
+            if QuickLaunchItems[idx]["enabled"]
+                QuickLaunchMenu.Check(label)
+            else
+                QuickLaunchMenu.Uncheck(label)
+        }
+    }
+    SetTimer(DeferredQuickLaunchTrayRefresh, -150)
 }
 
-StatusOrRefresh() {
+; 延迟刷新：等托盘子菜单关闭后再做结构性重建与 Tooltip 更新
+DeferredQuickLaunchTrayRefresh() {
     try UpdateTrayStatus()
-    catch
-        RefreshQuickLaunchMenu()
 }
 
 LaunchQuickLaunchAll(*) {

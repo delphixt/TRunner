@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.40.4（2027-01-01）
+
+### 修复
+
+| 问题 | 说明 |
+| --- | --- |
+| 托盘「一键启动」子菜单：勾选/取消勾选待启动项后菜单不消失 | 根因：点击回调链 `ToggleQuickLaunchItem → StatusOrRefresh → UpdateTrayStatus → RefreshQuickLaunchMenu` 会在**菜单仍显示时**对子菜单做 `Delete`+`Add` 结构性重建，Windows 视为菜单结构已变而保持打开。现改为：点击回调内只就地翻转勾选状态（`Check` / `Uncheck`），托盘状态与子菜单结构性刷新通过 `SetTimer` 延迟到菜单关闭后执行；顺带移除已无用的 `StatusOrRefresh`。逻辑测试 11/11 通过（翻转/就地勾选/无结构性重建/延迟刷新/保存失败回滚/越界无操作） |
+
 ## 0.40.3（2027-01-01）
 
 ### 修复
