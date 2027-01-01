@@ -279,8 +279,9 @@ GpMeasureTextBlock(gfx, text, res, availW) {
     DllCall("gdiplus\GdipMeasureString", "Ptr", gfx, "WStr", text, "Int", -1,
         "Ptr", res[2], "Ptr", layout, "Ptr", res[4], "Ptr", bounds,
         "Int*", &cpFitted, "Int*", &linesFilled)
-    out[1] := NumGet(bounds, 0, "Float")
-    out[2] := NumGet(bounds, 8, "Float")
+    ; GpRectF 布局：X(0) Y(4) Width(8) Height(12)
+    out[1] := NumGet(bounds, 8, "Float")
+    out[2] := NumGet(bounds, 12, "Float")
     return out
 }
 

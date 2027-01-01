@@ -321,11 +321,11 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
 
     text := String(text)
     scale := A_ScreenDPI / 96.0
-    fontSize := Round(14 * scale)
-    padX := Round(24 * scale)
-    padY := Round(12 * scale)
-    maxTextW := Round(520 * scale)
-    radius := Round(8 * scale)
+    fontSize := Round(15 * scale)
+    padX := Round(26 * scale)
+    padY := Round(13 * scale)
+    maxTextW := Round(560 * scale)
+    radius := Round(12 * scale)
 
     ; —— 测量文本块（超宽自动折行）——
     InitGDIPlus()
@@ -338,7 +338,7 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
         if (fmt && mInfo[2]) {
             try DllCall("gdiplus\GdipSetStringFormatFlags", "Ptr", fmt, "Int", 0x4000)  ; NoClip：允许折行
             sz := GpMeasureTextBlock(mInfo[2], text, [res[1], res[2], res[3], fmt], maxTextW)
-            textW := Ceil(sz[1])
+            textW := Min(Ceil(sz[1]), maxTextW)
             textH := Ceil(sz[2])
         }
         DisposeGpBitmapGraphics(mInfo)
@@ -347,8 +347,8 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
     }
     GpDeleteTextResources(res)
 
-    w := Max(Round(96 * scale), textW + padX * 2)
-    h := Max(Round(40 * scale), textH + padY * 2)
+    w := Max(Round(110 * scale), textW + padX * 2)
+    h := Max(Round(44 * scale), textH + padY * 2)
 
     ; —— 绘制：深色圆角底板（半透明 + 1px 柔和描边）+ 居中白字 ——
     hBmp := 0
@@ -357,7 +357,7 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
     if (drawInfo[1] && drawInfo[2]) {
         GpFillRoundRect(drawInfo[2], 0xF2232323, 0, 0, w, h, radius, 0x38FFFFFF)
         if (res2[2])
-            GpDrawTextInBox(drawInfo[2], text, res2, w / 2, h / 2, w - padX, h)
+            GpDrawTextInBox(drawInfo[2], text, res2, w / 2, h / 2, w - padX * 2 + 4, h)
         hBmp := GpBitmapToHBITMAP(drawInfo[1])
     }
     DisposeGpBitmapGraphics(drawInfo)

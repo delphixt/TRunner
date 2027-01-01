@@ -198,6 +198,8 @@ LoadConfig(isReload := false) {
                 continue
             profileData := Map()
             profileData["ahkHandles"] := profileObj.Has("ahkHandles") ? String(profileObj["ahkHandles"]) : ""
+            ; enabled 缺省=true（兼容旧配置）；tray 菜单可多选启用，命中的方案才参与自动切换
+            profileData["enabled"] := profileObj.Has("enabled") ? (profileObj["enabled"] ? true : false) : true
             if profileObj.Has("sectors") && Type(profileObj["sectors"]) = "Map"
                 profileData["sectors"] := LoadSectorsFromObj(profileObj["sectors"])
             else
@@ -347,13 +349,15 @@ MatchAhkHandle(hwnd, ahkHandles, winTitle := "") {
 }
 
 ; 根据当前前台窗口切换 Profile（只换引用，不做深拷贝）
-GetCurrentProfileSectors() {
+; targetHwnd 仅供诊断/自检传入指定窗口；正常调用不传，取当前前台窗口
+GetCurrentProfileSectors(targetHwnd := 0) {
     global DefaultConfig, Profiles, CurrentProfile, ActionConfig, TotalSectors
 
-    hwnd := 0
+    hwnd := targetHwnd
     title := ""
     try {
-        hwnd := WinGetID("A")
+        if !hwnd
+            hwnd := WinGetID("A")
         if hwnd
             title := WinGetTitle("ahk_id " hwnd)
     } catch {
@@ -368,6 +372,8 @@ GetCurrentProfileSectors() {
     }
 
     for profileName, profileData in Profiles {
+        if (profileData.Has("enabled") && !profileData["enabled"])
+            continue
         if MatchAhkHandle(hwnd, profileData["ahkHandles"], title) {
             ActionConfig := profileData["sectors"]
             TotalSectors := MapCount(ActionConfig)
@@ -380,7 +386,7 @@ GetCurrentProfileSectors() {
     CurrentProfile := ""
 }
 
-; 按名称手动切换 Profile
+; 按名称手动切换 Profile（临时覆盖自动匹配，直到下一次窗口匹配重新计算）
 SwitchProfileByName(profileName, *) {
     global DefaultConfig, Profiles, CurrentProfile, ActionConfig, TotalSectors
     if (profileName = "" || profileName = "默认") {
@@ -396,6 +402,114 @@ SwitchProfileByName(profileName, *) {
     try RefreshMenuVisuals(false, true)
     try UpdateTrayStatus()
     return true
+}
+
+; ------------------------------------------------------------
+; 场景方案启用开关（可同时启用多个，命中哪个用哪套；切换即写盘并立即生效）
+; ------------------------------------------------------------
+ToggleProfileEnabled(profileName, *) {
+    global Profiles
+    if !Profiles.Has(profileName)
+        return false
+    cur := Profiles[profileName].Has("enabled") ? (Profiles[profileName]["enabled"] ? true : false) : true
+    Profiles[profileName]["enabled"] := !cur
+    return CommitProfileEnabledChange(profileName " enabled=" (cur ? 0 : 1))
+}
+
+SetAllProfilesEnabled(flag, *) {
+    global Profiles
+    for name, pd in Profiles
+        pd["enabled"] := flag ? true : false
+    return CommitProfileEnabledChange("all enabled=" (flag ? 1 : 0))
+}
+
+CommitProfileEnabledChange(logWhat) {
+    global CurrentProfile
+    try PersistProfileEnabledFlags()
+    catch as e
+        LogErrorExc("CFG", "profile_enabled_save_failed", e)
+    GetCurrentProfileSectors()
+    try RefreshMenuVisuals(false, true)
+    try UpdateTrayStatus()
+    LogInfo("CFG", "profile_enabled " logWhat " active=" (CurrentProfile = "" ? "默认" : CurrentProfile))
+    return true
+}
+
+; 把运行期 Profiles 的 enabled 开关写回 Settings.json（配置里没有 profiles 时补写内置三场景）
+PersistProfileEnabledFlags() {
+    global Profiles, jsonFile, LastConfigModTime
+
+    path := (jsonFile != "") ? jsonFile : A_ScriptDir "\Settings.json"
+    data := Map()
+    try data := Json.Parse(FileRead(path, "UTF-8"))
+    catch as e
+        throw Error("读取配置失败：" e.Message)
+    if (Type(data) != "Map")
+        throw Error("配置顶层不是对象")
+
+    arr := []
+    if data.Has("profiles") && Type(data["profiles"]) = "Array" {
+        for p in data["profiles"] {
+            if (Type(p) != "Map")
+                continue
+            pn := p.Has("name") ? Trim(String(p["name"])) : ""
+            ; 旧「案例：」前缀先与运行时对齐，避免写回两份
+            if (StrLen(pn) > 3 && SubStr(pn, 1, 3) = "案例：" && !Profiles.Has(pn)) {
+                fixed := Trim(SubStr(pn, 4))
+                if Profiles.Has(fixed) {
+                    p["name"] := fixed
+                    pn := fixed
+                }
+            }
+            if Profiles.Has(pn)
+                p["enabled"] := Profiles[pn]["enabled"] ? true : false
+            arr.Push(p)
+        }
+    }
+    ; 运行时存在但配置文件里没有的方案（如无 profiles 时自动装填的内置场景）补进去
+    ; 注意：运行期 sector 是首字母大写结构（Name/Target…），写盘必须用配置原始小写结构，
+    ; 所以内置方案从 BuiltinScenarioItems() 取原始扇区，而不是直接写运行时 map。
+    rawBuiltins := Map()
+    for name, pd in Profiles {
+        found := false
+        for p in arr {
+            if (p.Has("name") && Trim(String(p["name"])) = name) {
+                found := true
+                break
+            }
+        }
+        if found
+            continue
+        if (rawBuiltins.Count = 0) {
+            try {
+                for bit in BuiltinScenarioItems()
+                    rawBuiltins[bit["name"]] := bit["sectors"]
+            } catch {
+            }
+        }
+        if rawBuiltins.Has(name)
+            arr.Push(Map("name", name, "ahkHandles", pd["ahkHandles"]
+                , "enabled", pd["enabled"] ? true : false, "sectors", rawBuiltins[name]))
+    }
+    data["profiles"] := arr
+
+    text := Json.Stringify(data, true, 2)
+    tmp := path ".tmp"
+    if FileExist(tmp)
+        try FileDelete(tmp)
+    FileAppend(text, tmp, "UTF-8")
+    check := Json.Parse(FileRead(tmp, "UTF-8"))
+    if (Type(check) != "Map")
+        throw Error("临时配置校验失败")
+    try EditorBackupFile(path)
+    FileMove(tmp, path, true)
+    LastConfigModTime := FileGetTime(path, "M")
+
+    ; 同步配置编辑器的内存副本，防止随后在编辑器里点「保存配置」把 enabled 覆盖回旧值
+    try {
+        if Type(EditorState.ConfigData) = "Map"
+            EditorState.ConfigData["profiles"] := arr
+    }
 }
 
 ; ------------------------------------------------------------

@@ -85,7 +85,8 @@ LoadAlertData() {
     AlertData["sound"] := true
     AlertData["strong"] := false
     AlertData["alerts"] := []
-    AlertData["countdown"] := Map("enabled", false, "corner", "top-right")
+    AlertData["countdown"] := Map("enabled", false, "corner", "top-right", "scope", "next"
+        , "ids", [], "clickthrough", true, "draggable", false)
 
     if !FileExist(AlertFile)
         return true
@@ -112,6 +113,28 @@ LoadAlertData() {
         cdMap := Map()
         cdMap["enabled"] := cd.Has("enabled") ? (cd["enabled"] ? true : false) : false
         cdMap["corner"] := cd.Has("corner") ? String(cd["corner"]) : "top-right"
+        ; 显示范围与勾选的任务必须一起持久化，否则重启后「指定任务」会退化为「最近一条」
+        cdMap["scope"] := "next"
+        if cd.Has("scope") && Type(cd["scope"]) = "String" {
+            sc := String(cd["scope"])
+            if (sc = "next" || sc = "selected" || sc = "all")
+                cdMap["scope"] := sc
+        }
+        ids := []
+        if cd.Has("ids") && Type(cd["ids"]) = "Array" {
+            for v in cd["ids"] {
+                try ids.Push(Integer(v))
+            }
+        }
+        cdMap["ids"] := ids
+        cdMap["clickthrough"] := cd.Has("clickthrough") ? (cd["clickthrough"] ? true : false) : true
+        cdMap["draggable"] := cd.Has("draggable") ? (cd["draggable"] ? true : false) : false
+        if cd.Has("x") && cd["x"] != "" {
+            try cdMap["x"] := Integer(cd["x"])
+        }
+        if cd.Has("y") && cd["y"] != "" {
+            try cdMap["y"] := Integer(cd["y"])
+        }
         AlertData["countdown"] := cdMap
     }
 
@@ -168,7 +191,9 @@ SaveAlertData() {
         TREnsureDataDir()
         text := Json.Stringify(AlertData, true, 2)
         tmp := AlertFile ".tmp"
-        FileDelete(tmp)  ; FileAppend 是追加模式，必须先清掉上次残留的 tmp
+        ; 上次正常保存后 tmp 已被移走，FileDelete 找不到文件会抛（2）系统找不到指定的文件
+        if FileExist(tmp)
+            try FileDelete(tmp)
         FileAppend(text, tmp, "UTF-8")
         FileMove(tmp, AlertFile, true)
         return true
@@ -642,7 +667,7 @@ ShowReminderManager(*) {
 
 ShowTimedAlertManager(*) {
     global AlertMgrGui, AlertMgrLV, AlertMgrNextText
-    global AlertMgrScopeCtl, AlertMgrPickBtn
+    global AlertMgrScopeCtl, AlertMgrPickBtn, AlertMgrChkThrough, AlertMgrChkDrag
 
     InitializeTimedAlertFeature()
 
@@ -681,9 +706,8 @@ ShowTimedAlertManager(*) {
     chkStrong := g.Add("Checkbox", "x+8 yp w80", "强提示")
 
     chkCount := g.Add("Checkbox", "x+18 yp w100", "显示倒计时")
-    cbCorner := g.Add("DropDownList", "x+4 yp-2 w110", TaskCountdownCornerLabels())
-    cbCorner.Value := TaskCountdownCornerIndex(AlertCountdownCfg()["corner"])
-    g.Add("Text", "x+6 yp+6 w80 c666666", "位置")
+    chkThrough := g.Add("Checkbox", "x+6 yp w92", "鼠标穿透")
+    chkDrag := g.Add("Checkbox", "x+6 yp w86", "可拖动")
 
     ; V0.31.1：倒计时可以显示最近一条 / 指定的若干条 / 全部任务
     g.Add("Text", "xm y+12 w90", "倒计时显示:")
@@ -694,10 +718,12 @@ ShowTimedAlertManager(*) {
         default: cbScope.Value := 1
     }
     btnPick := g.Add("Button", "x+8 yp w110", "选择任务…")
-    g.Add("Text", "x+8 yp+4 w360 c666666", "「指定任务」可多选；列表按剩余时间从近到远排列")
+    g.Add("Text", "x+8 yp+4 w420 c666666", "「指定任务」可多选（未勾选的不显示）；勾选「可拖动」后按住浮窗可拖到任意位置")
 
     AlertMgrScopeCtl := cbScope
     AlertMgrPickBtn := btnPick
+    AlertMgrChkThrough := chkThrough
+    AlertMgrChkDrag := chkDrag
 
     AlertMgrNextText := g.Add("Text", "xm y+12 w800 c666666", "下次触发：—")
     g.Add("Text", "xm y+4 w800 c666666",
@@ -715,7 +741,8 @@ ShowTimedAlertManager(*) {
     chkSound.OnEvent("Click", ToggleAlertSound)
     chkStrong.OnEvent("Click", ToggleAlertStrong)
     chkCount.OnEvent("Click", ToggleAlertCountdown)
-    cbCorner.OnEvent("Change", ChangeAlertCountdownCorner)
+    chkThrough.OnEvent("Click", ToggleAlertCountdownThrough)
+    chkDrag.OnEvent("Click", ToggleAlertCountdownDraggable)
     cbScope.OnEvent("Change", ChangeAlertCountdownScope)
     btnPick.OnEvent("Click", PickCountdownTasks)
     g.OnEvent("Close", ShutdownTimedAlertFeature)
@@ -728,7 +755,8 @@ ShowTimedAlertManager(*) {
 
     cd := AlertCountdownCfg()
     chkCount.Value := cd["enabled"]
-    cbCorner.Value := TaskCountdownCornerIndex(cd["corner"])
+    chkThrough.Value := cd["clickthrough"]
+    chkDrag.Value := cd["draggable"]
 
     RefreshAlertList()
     g.Show("w830 h545")
@@ -964,7 +992,8 @@ ToggleAlertStrong(ctrl, *) {
 
 AlertCountdownCfg() {
     global AlertData
-    cfg := Map("enabled", false, "corner", "top-right", "scope", "next", "ids", [])
+    cfg := Map("enabled", false, "corner", "top-right", "scope", "next", "ids", []
+        , "clickthrough", true, "draggable", false, "x", "", "y", "")
     if AlertData.Has("countdown") && IsObject(AlertData["countdown"]) {
         cd := AlertData["countdown"]
         if cd.Has("enabled")
@@ -983,8 +1012,42 @@ AlertCountdownCfg() {
             }
             cfg["ids"] := ids
         }
+        if cd.Has("clickthrough")
+            cfg["clickthrough"] := cd["clickthrough"] ? true : false
+        if cd.Has("draggable")
+            cfg["draggable"] := cd["draggable"] ? true : false
+        if cd.Has("x") && cd["x"] != "" {
+            try cfg["x"] := Integer(cd["x"])
+        }
+        if cd.Has("y") && cd["y"] != "" {
+            try cfg["y"] := Integer(cd["y"])
+        }
     }
+    ; 可拖动时必须能收到鼠标消息：强制关闭鼠标穿透
+    if cfg["draggable"]
+        cfg["clickthrough"] := false
     return cfg
+}
+
+; 把倒计时窗口的鼠标穿透状态同步到窗口样式（可拖动 = 不穿透）
+TaskCountdownApplyMouseMode(cd) {
+    global TaskCountdownGui
+    if !IsObject(TaskCountdownGui)
+        return
+    hwnd := TaskCountdownGui.Hwnd
+    if !hwnd
+        return
+    longFunc := A_PtrSize = 8 ? "user32\GetWindowLongPtr" : "user32\GetWindowLong"
+    setFunc := A_PtrSize = 8 ? "user32\SetWindowLongPtr" : "user32\SetWindowLong"
+    ex := DllCall(longFunc, "Ptr", hwnd, "Int", -20, "Ptr")
+    ex |= 0x80000      ; WS_EX_LAYERED
+    ex |= 0x08000000   ; WS_EX_NOACTIVATE
+    through := (cd["clickthrough"] && !cd["draggable"])
+    if through
+        ex |= 0x20     ; WS_EX_TRANSPARENT
+    else
+        ex &= ~0x20
+    DllCall(setFunc, "Ptr", hwnd, "Int", -20, "Ptr", ex)
 }
 
 ; 倒计时范围下拉：1=最近触发的一条 2=指定任务 3=全部任务
@@ -1084,16 +1147,40 @@ ToggleAlertCountdown(ctrl, *) {
     ShowInlineToast(AlertMgrGui, ctrl.Value ? "已显示倒计时浮窗。" : "已关闭倒计时浮窗。", 2200)
 }
 
-ChangeAlertCountdownCorner(ctrl, *) {
-    global AlertData
+ToggleAlertCountdownThrough(ctrl, *) {
+    global AlertData, AlertMgrGui, AlertMgrChkDrag
     cd := AlertCountdownCfg()
-    corners := TaskCountdownCorners()
-    idx := ctrl.Value
-    if (idx >= 1 && idx <= corners.Length)
-        cd["corner"] := corners[idx]
+    through := ctrl.Value ? true : false
+    cd["clickthrough"] := through
+    if (through && cd["draggable"]) {
+        cd["draggable"] := false
+        if IsObject(AlertMgrChkDrag)
+            try AlertMgrChkDrag.Value := 0
+    }
     AlertData["countdown"] := cd
     SaveAlertData()
     RefreshTaskCountdown()
+    ShowInlineToast(AlertMgrGui, through
+        ? "已开启鼠标穿透：点击会落到浮窗下面的窗口。"
+        : "已关闭鼠标穿透：浮窗会挡住下面的点击。", 2600)
+}
+
+ToggleAlertCountdownDraggable(ctrl, *) {
+    global AlertData, AlertMgrGui, AlertMgrChkThrough
+    cd := AlertCountdownCfg()
+    drag := ctrl.Value ? true : false
+    cd["draggable"] := drag
+    if drag {
+        cd["clickthrough"] := false
+        if IsObject(AlertMgrChkThrough)
+            try AlertMgrChkThrough.Value := 0
+    }
+    AlertData["countdown"] := cd
+    SaveAlertData()
+    RefreshTaskCountdown()
+    ShowInlineToast(AlertMgrGui, drag
+        ? "已开启拖动：按住倒计时浮窗拖到任意位置，松手即保存位置。"
+        : "已关闭拖动：倒计时按已保存的位置显示（可再勾选「鼠标穿透」）。", 2800)
 }
 
 TestAlertNotification(*) {
@@ -1504,6 +1591,15 @@ TaskCountdownW := 0
 TaskCountdownH := 0
 TaskCountdownLastKey := ""
 TaskCountdownVisible := false
+; 拖动与当前位置（V0.41：可拖动 + 记忆位置）
+TaskCountdownDragging := false
+TaskCountdownCurX := 0
+TaskCountdownCurY := 0
+TaskDragMouseX := 0
+TaskDragMouseY := 0
+TaskDragWinX := 0
+TaskDragWinY := 0
+TaskCountdownMouseHooked := false
 
 TaskCountdownCorners() {
     return ["top-left", "top-center", "top-right"
@@ -1543,11 +1639,88 @@ EnsureTaskCountdownGui() {
 
     if IsObject(TaskCountdownGui)
         return
-    ; WS_EX_LAYERED + WS_EX_TRANSPARENT（点击穿透）+ WS_EX_NOACTIVATE（不抢焦点）
     g := Gui("-Caption +AlwaysOnTop +ToolWindow", "TRunnerCountdown")
-    ApplyLayeredClickThroughStyles(g.Hwnd)
     TaskCountdownGui := g
     TaskCountdownVisible := false
+    TaskCountdownApplyMouseMode(AlertCountdownCfg())
+    TaskCountdownHookMouse()
+}
+
+; 捕获倒计时浮窗的鼠标消息，实现「按住拖动、松手保存位置」
+TaskCountdownHookMouse() {
+    global TaskCountdownMouseHooked
+    if TaskCountdownMouseHooked
+        return
+    TaskCountdownMouseHooked := true
+    OnMessage(0x0201, TaskCountdownOnLButtonDown)   ; WM_LBUTTONDOWN
+    OnMessage(0x0200, TaskCountdownOnMouseMove)     ; WM_MOUSEMOVE
+    OnMessage(0x0202, TaskCountdownOnLButtonUp)     ; WM_LBUTTONUP
+}
+
+TaskCountdownOnLButtonDown(wParam, lParam, msg, hwnd) {
+    global TaskCountdownGui, TaskCountdownDragging
+    global TaskDragMouseX, TaskDragMouseY, TaskDragWinX, TaskDragWinY
+    global TaskCountdownCurX, TaskCountdownCurY
+    if !IsObject(TaskCountdownGui) || !hwnd || hwnd != TaskCountdownGui.Hwnd
+        return
+    cd := AlertCountdownCfg()
+    if !cd["enabled"] || !cd["draggable"] || cd["clickthrough"]
+        return
+    ; 以窗口真实位置为拖动起点（首帧显示、DPI 缩放或外部挪动后 globals 可能还没同步）
+    wx := 0, wy := 0
+    try WinGetPos(&wx, &wy, , , "ahk_id " hwnd)
+    TaskCountdownCurX := wx
+    TaskCountdownCurY := wy
+    MouseGetPos(&mx, &my)
+    TaskDragMouseX := mx
+    TaskDragMouseY := my
+    TaskDragWinX := wx
+    TaskDragWinY := wy
+    TaskCountdownDragging := true
+    DllCall("SetCapture", "Ptr", hwnd)
+    return 0
+}
+
+TaskCountdownOnMouseMove(wParam, lParam, msg, hwnd) {
+    global TaskCountdownGui, TaskCountdownDragging, TaskCountdownBmp
+    global TaskCountdownW, TaskCountdownH, TaskCountdownCurX, TaskCountdownCurY
+    global TaskDragMouseX, TaskDragMouseY, TaskDragWinX, TaskDragWinY
+    if !TaskCountdownDragging || !IsObject(TaskCountdownGui) || hwnd != TaskCountdownGui.Hwnd || !TaskCountdownBmp
+        return
+    MouseGetPos(&mx, &my)
+    nx := TaskDragWinX + (mx - TaskDragMouseX)
+    ny := TaskDragWinY + (my - TaskDragMouseY)
+    GetWorkAreaRect(&wx, &wy, &ww, &wh)
+    minX := wx, minY := wy
+    maxX := Max(wx, wx + ww - TaskCountdownW)
+    maxY := Max(wy, wy + wh - TaskCountdownH)
+    if (nx < minX)
+        nx := minX
+    if (ny < minY)
+        ny := minY
+    if (nx > maxX)
+        nx := maxX
+    if (ny > maxY)
+        ny := maxY
+    TaskCountdownCurX := nx
+    TaskCountdownCurY := ny
+    UpdateLayeredWindowEx(TaskCountdownGui.Hwnd, TaskCountdownBmp, TaskCountdownW, TaskCountdownH, 255, true, nx, ny)
+    return 0
+}
+
+TaskCountdownOnLButtonUp(wParam, lParam, msg, hwnd) {
+    global TaskCountdownGui, TaskCountdownDragging, TaskCountdownCurX, TaskCountdownCurY
+    global AlertData
+    if !TaskCountdownDragging || !IsObject(TaskCountdownGui) || hwnd != TaskCountdownGui.Hwnd
+        return
+    TaskCountdownDragging := false
+    DllCall("ReleaseCapture")
+    cd := AlertCountdownCfg()
+    cd["x"] := TaskCountdownCurX
+    cd["y"] := TaskCountdownCurY
+    AlertData["countdown"] := cd
+    SaveAlertData()
+    return 0
 }
 
 TaskCountdownReleaseBmp() {
@@ -1560,8 +1733,12 @@ TaskCountdownReleaseBmp() {
 
 TaskCountdownDestroy(*) {
     global TaskCountdownGui, TaskCountdownBmp, TaskCountdownW, TaskCountdownH
-    global TaskCountdownLastKey, TaskCountdownVisible
+    global TaskCountdownLastKey, TaskCountdownVisible, TaskCountdownDragging
 
+    if TaskCountdownDragging {
+        TaskCountdownDragging := false
+        try DllCall("ReleaseCapture")
+    }
     TimerManager.Stop("TaskCountdownTick")
     TaskCountdownReleaseBmp()
     if IsObject(TaskCountdownGui)
@@ -1855,13 +2032,17 @@ TaskCountdownBuildBitmap(rows, bgAlpha) {
 
 TaskCountdownTick(*) {
     global TaskCountdownGui, TaskCountdownBmp, TaskCountdownW, TaskCountdownH
-    global TaskCountdownLastKey, TaskCountdownVisible
+    global TaskCountdownLastKey, TaskCountdownVisible, TaskCountdownDragging
+    global TaskCountdownCurX, TaskCountdownCurY
     global AlertData, App_CountdownBgAlpha
 
     if !IsObject(TaskCountdownGui)
         return
+    if TaskCountdownDragging
+        return
 
     cd := AlertCountdownCfg()
+    TaskCountdownApplyMouseMode(cd)
     rows := []
     if (AlertData.Has("enabled") && AlertData["enabled"]) && cd["enabled"]
         rows := TaskCountdownRows(cd)
@@ -1897,44 +2078,56 @@ TaskCountdownTick(*) {
     GetWorkAreaRect(&wx, &wy, &ww, &wh)
     m := 18
     corner := cd["corner"]
-    switch corner {
-        case "top-left":
-            tx := wx + m, ty := wy + m
-        case "top-center":
-            tx := wx + (ww - cw) // 2, ty := wy + m
-        case "top-right":
-            tx := wx + ww - cw - m, ty := wy + m
-        case "middle-left":
-            tx := wx + m, ty := wy + (wh - ch) // 2
-        case "center":
-            tx := wx + (ww - cw) // 2, ty := wy + (wh - ch) // 2
-        case "middle-right":
-            tx := wx + ww - cw - m, ty := wy + (wh - ch) // 2
-        case "bottom-left":
-            tx := wx + m, ty := wy + wh - ch - m
-        case "bottom-center":
-            tx := wx + (ww - cw) // 2, ty := wy + wh - ch - m
-        case "bottom-right":
-            tx := wx + ww - cw - m, ty := wy + wh - ch - m
-        default:
-            tx := wx + ww - cw - m, ty := wy + m
-    }
-
-    ; 右下角同时可能有通知条：几何上重叠就把倒计时往上让，别互相盖住
-    try {
-        nh := WinExist("TRunnerNotify")
-        if nh {
-            nx := 0, ny := 0, nw := 0, nhh := 0
-            WinGetPos(&nx, &ny, &nw, &nhh, "ahk_id " nh)
-            overlap := !(tx + cw < nx || tx > nx + nw || ty + ch < ny || ty > ny + nhh)
-            if overlap
-                ty := (ny - ch - 8 > wy) ? (ny - ch - 8) : ty
+    customPos := (cd["x"] != "" && cd["y"] != "")
+    if customPos {
+        ; 用户拖动过的位置优先；窗口宽高变化或换分辨率后仍收进工作区，避免拖丢
+        tx := Integer(cd["x"]), ty := Integer(cd["y"])
+        maxX := Max(wx, wx + ww - cw)
+        maxY := Max(wy, wy + wh - ch)
+        tx := Max(wx, Min(tx, maxX))
+        ty := Max(wy, Min(ty, maxY))
+    } else {
+        switch corner {
+            case "top-left":
+                tx := wx + m, ty := wy + m
+            case "top-center":
+                tx := wx + (ww - cw) // 2, ty := wy + m
+            case "top-right":
+                tx := wx + ww - cw - m, ty := wy + m
+            case "middle-left":
+                tx := wx + m, ty := wy + (wh - ch) // 2
+            case "center":
+                tx := wx + (ww - cw) // 2, ty := wy + (wh - ch) // 2
+            case "middle-right":
+                tx := wx + ww - cw - m, ty := wy + (wh - ch) // 2
+            case "bottom-left":
+                tx := wx + m, ty := wy + wh - ch - m
+            case "bottom-center":
+                tx := wx + (ww - cw) // 2, ty := wy + wh - ch - m
+            case "bottom-right":
+                tx := wx + ww - cw - m, ty := wy + wh - ch - m
+            default:
+                tx := wx + ww - cw - m, ty := wy + m
+        }
+        ; 右下角同时可能有通知条：几何上重叠就把倒计时往上让，别互相盖住
+        try {
+            nh := WinExist("TRunnerNotify")
+            if nh {
+                nx := 0, ny := 0, nw := 0, nhh := 0
+                WinGetPos(&nx, &ny, &nw, &nhh, "ahk_id " nh)
+                overlap := !(tx + cw < nx || tx > nx + nw || ty + ch < ny || ty > ny + nhh)
+                if overlap
+                    ty := (ny - ch - 8 > wy) ? (ny - ch - 8) : ty
+            }
         }
     }
 
-    UpdateLayeredWindowEx(TaskCountdownGui.Hwnd, TaskCountdownBmp, cw, ch, 255, true, tx, ty)
+    TaskCountdownCurX := tx
+    TaskCountdownCurY := ty
     if !TaskCountdownVisible {
-        try TaskCountdownGui.Show("NoActivate")
+        ; 先 Show 把窗口建到目标位置与尺寸，再提交分层位图（顺序反过来会先落默认位置/尺寸，首帧错位）
+        try TaskCountdownGui.Show("x" tx " y" ty " w" cw " h" ch " NoActivate")
         TaskCountdownVisible := true
     }
+    UpdateLayeredWindowEx(TaskCountdownGui.Hwnd, TaskCountdownBmp, cw, ch, 255, true, tx, ty)
 }

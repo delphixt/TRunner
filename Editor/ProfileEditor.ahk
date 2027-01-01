@@ -21,7 +21,8 @@ ProfileMgrState := Map(
     "Match", "",
     "Info", "",
     "Sel", 0,
-    "Bar", "")
+    "Bar", "",
+    "EnabledChk", 0)
 
 ; JSON 往返做深拷贝：sectors 里是嵌套 Map / Array，浅拷贝会串改
 DeepCopyObject(obj) {
@@ -47,6 +48,7 @@ LoadProfilesIntoItems() {
             items.Push(Map(
                 "name", name,
                 "match", p.Has("ahkHandles") ? String(p["ahkHandles"]) : "",
+                "enabled", p.Has("enabled") ? (p["enabled"] ? true : false) : true,
                 "sectors", secs))
         }
     }
@@ -72,8 +74,10 @@ SyncSectorsToProfileMemory() {
 SyncItemsToConfigData() {
     global EditorState, ProfileMgrState
     arr := []
-    for it in ProfileMgrState["Items"]
-        arr.Push(Map("name", it["name"], "ahkHandles", it["match"], "sectors", it["sectors"]))
+    for it in ProfileMgrState["Items"] {
+        en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
+        arr.Push(Map("name", it["name"], "ahkHandles", it["match"], "enabled", en, "sectors", it["sectors"]))
+    }
     EditorState.ConfigData["profiles"] := arr
     EditorState.Modified := true
 }
@@ -252,11 +256,12 @@ BuildBuiltinScenarios() {
     return [chrome, wps, office]
 }
 
-; 内置场景 → 编辑器列表项（Item 结构：name / match / sectors）
+; 内置场景 → 编辑器列表项（Item 结构：name / match / enabled / sectors）
 BuiltinScenarioItems() {
     items := []
     for b in BuildBuiltinScenarios()
-        items.Push(Map("name", b["name"], "match", b["match"], "sectors", DeepCopyObject(b["sectors"])))
+        items.Push(Map("name", b["name"], "match", b["match"], "enabled", true
+            , "sectors", DeepCopyObject(b["sectors"])))
     return items
 }
 
@@ -353,6 +358,8 @@ RefreshBuiltinProfileRaw(profileArr) {
             p["sectors"] := DeepCopyObject(b["sectors"])
         else
             p["sectors"] := RefreshSectorsAgainstBuiltin(p["sectors"], b["sectors"])
+        if !p.Has("enabled")
+            p["enabled"] := true
     }
     return profileArr
 }
@@ -379,6 +386,8 @@ ProfileRefreshBuiltinPaths(items) {
             it["sectors"] := DeepCopyObject(b["sectors"])
         else
             it["sectors"] := RefreshSectorsAgainstBuiltin(it["sectors"], b["sectors"])
+        if !it.Has("enabled")
+            it["enabled"] := true
     }
 }
 
@@ -390,7 +399,8 @@ SeedBuiltinProfilesRuntime() {
         name := b["name"]
         if Profiles.Has(name)
             continue
-        Profiles[name] := Map("ahkHandles", b["match"], "sectors", LoadSectorsFromObj(b["sectors"]))
+        Profiles[name] := Map("ahkHandles", b["match"], "enabled", true
+            , "sectors", LoadSectorsFromObj(b["sectors"]))
     }
 }
 
@@ -468,7 +478,7 @@ OpenProfileManager(*) {
     g.Add("Text", "x16 y12 w860 c444444",
         "一个「场景方案」= 一套扇区 + 一个匹配条件。前台窗口命中条件时圆盘换用这套扇区，都不命中就用默认扇区。")
 
-    lv := g.Add("ListView", "x16 y40 w452 h372 Grid -Multi", ["方案名", "匹配条件", "扇区数"])
+    lv := g.Add("ListView", "x16 y40 w452 h372 Grid -Multi", ["方案名", "匹配条件", "扇区数", "启用"])
     ; 注意：本机 AHK 2.0.19 的 ListView 不支持 ItemSelect / ItemCheck 事件
     ; （会抛 "Invalid callback function"），实测可用的是 Click / DoubleClick / ItemEdit。
     lv.OnEvent("Click", (*) => (CommitProfileForm(), OnProfileSelChange(lv, lv.GetNext())))
@@ -483,12 +493,14 @@ OpenProfileManager(*) {
     edtMatch := g.Add("Edit", "x486 y118 w390 h96 Multi VScroll")
     ProfileMgrState["Match"] := edtMatch
 
-    g.Add("Text", "x486 y222 w400 c666666",
-        "写法：ahk_exe 进程名 / ahk_class 窗口类名 / ahk_title 标题片段" . "`n"
-        . "例：ahk_exe Code.exe|ahk_class CabinetWClass" . "`n"
-        . "进程名可在任务管理器「详细信息」里看，不区分大小写。")
+    g.Add("Text", "x486 y220 w400 h40 c666666",
+        "写法：ahk_exe 进程名 / ahk_class 窗口类名 / ahk_title 标题片段，多项用 | 分隔。" . "`n"
+        . "例：ahk_exe Code.exe|ahk_class CabinetWClass（进程名见任务管理器「详细信息」）")
 
-    info := g.Add("Text", "x486 y292 w400 h34 c666666", "")
+    chkEnabled := g.Add("Checkbox", "x486 y266 w400", "启用此方案（参与按前台窗口自动切换；可同时启用多个）")
+    ProfileMgrState["EnabledChk"] := chkEnabled
+
+    info := g.Add("Text", "x486 y292 w400 h22 c666666", "")
     ProfileMgrState["Info"] := info
 
     bSectors := g.Add("Button", "x486 y330 w190 h30", "编辑此方案扇区 →")
@@ -525,7 +537,7 @@ OpenProfileManager(*) {
         lv.Modify(1, "Select Focus Vis")
         OnProfileSelChange(lv, 1)
         if builtinSeeded
-            bar.Text := "已直接给出三个内置场景：Chrome 浏览器 / WPS 办公 / Word/Excel（路径均指向本机真实程序）。点「保存」立即写入配置并生效，无需重载脚本。"
+            bar.Text := "已直接给出三个内置场景：Chrome 浏览器 / WPS 办公 / Word/Excel（路径均指向本机真实程序）。可勾选启用（支持同时启用多个，命中哪个用哪套）；点「保存」立即写入配置并生效，无需重载脚本。"
     } else {
         bar.Text := "还没有场景方案。点「新建」用当前扇区建一套（例如给 VS Code 单独一套）。"
     }
@@ -542,11 +554,13 @@ RefreshProfileList() {
         idx += 1
         secs := it["sectors"]
         cnt := IsObject(secs) ? MapCount(secs) : 0
-        lv.Add(, it["name"], it["match"], cnt)
+        en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
+        lv.Add(, it["name"], it["match"], cnt, en ? "✔" : "")
     }
-    lv.ModifyCol(1, 140)
-    lv.ModifyCol(2, 240)
-    lv.ModifyCol(3, 60)
+    lv.ModifyCol(1, 128)
+    lv.ModifyCol(2, 214)
+    lv.ModifyCol(3, 54)
+    lv.ModifyCol(4, 46)
 }
 
 OnProfileSelChange(lv, row) {
@@ -557,6 +571,10 @@ OnProfileSelChange(lv, row) {
     it := ProfileMgrState["Items"][row]
     ProfileMgrState["Name"].Value := it["name"]
     ProfileMgrState["Match"].Value := it["match"]
+    if IsObject(ProfileMgrState["EnabledChk"]) {
+        en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
+        try ProfileMgrState["EnabledChk"].Value := en
+    }
     cnt := IsObject(it["sectors"]) ? MapCount(it["sectors"]) : 0
     ProfileMgrState["Info"].Text := "这套方案包含 " cnt " 个扇区"
         . (cnt = 0 ? "（空方案，圆盘会是空白，建议先「新建」而不是清空）" : "")
@@ -572,6 +590,8 @@ CommitProfileForm() {
     it := ProfileMgrState["Items"][row]
     it["name"] := Trim(ProfileMgrState["Name"].Value)
     it["match"] := Trim(ProfileMgrState["Match"].Value)
+    if IsObject(ProfileMgrState["EnabledChk"])
+        try it["enabled"] := ProfileMgrState["EnabledChk"].Value ? true : false
 }
 
 ValidateProfiles() {
@@ -609,7 +629,7 @@ ProfileNew(*) {
     CommitProfileForm()
     ; 以当前主编辑器的扇区为模板
     tpl := DeepCopyObject(EditorState.Sectors)
-    ProfileMgrState["Items"].Push(Map("name", "新方案", "match", "ahk_exe ", "sectors", tpl))
+    ProfileMgrState["Items"].Push(Map("name", "新方案", "match", "ahk_exe ", "enabled", true, "sectors", tpl))
     ProfileMgrState["Sel"] := ProfileMgrState["Items"].Length
     RefreshProfileList()
     ProfileMgrState["LV"].Modify(ProfileMgrState["Sel"], "Select Focus Vis")
@@ -627,7 +647,9 @@ ProfileCopy(*) {
     }
     CommitProfileForm()
     src := ProfileMgrState["Items"][row]
-    dup := Map("name", src["name"] " 副本", "match", src["match"], "sectors", DeepCopyObject(src["sectors"]))
+    dup := Map("name", src["name"] " 副本", "match", src["match"]
+        , "enabled", src.Has("enabled") ? (src["enabled"] ? true : false) : true
+        , "sectors", DeepCopyObject(src["sectors"]))
     ProfileMgrState["Items"].InsertAt(row + 1, dup)
     ProfileMgrState["Sel"] := row + 1
     RefreshProfileList()
@@ -649,6 +671,8 @@ ProfileDelete(*) {
     ProfileMgrState["Name"].Value := ""
     ProfileMgrState["Match"].Value := ""
     ProfileMgrState["Info"].Text := ""
+    if IsObject(ProfileMgrState["EnabledChk"])
+        try ProfileMgrState["EnabledChk"].Value := 0
     if (ProfileMgrState["Sel"] >= 1)
         OnProfileSelChange(ProfileMgrState["LV"], ProfileMgrState["Sel"])
     ProfileMgrState["Bar"].Text := "已删除方案「" name "」（记得点「保存」写回配置文件）。"
@@ -708,7 +732,7 @@ ProfileEditSectors(*) {
     try EditorState.MainGui.Title := AppName " " AppVersion " - 配置设置（场景方案：" it["name"] "）"
     EditorState.Modified := true
     CloseProfileManager()
-    ShowInlineToast(EditorState.MainGui, "已切换到方案「" it["name"] "」的扇区。改完点「保存配置」，切回默认请点「场景方案」里的「用默认扇区」。")
+    ShowInlineToast(EditorState.MainGui, "已切换到方案「" it["name"] "」的扇区。改完点「保存配置」，切回默认请再进「场景方案」点「切回默认扇区」。")
 }
 
 ; 主界面「场景方案」按钮的副入口：退出方案编辑，回到默认扇区
@@ -796,9 +820,11 @@ SaveProfilesToDisk() {
             throw Error("配置文件顶层不是对象")
 
         arr := []
-        for it in ProfileMgrState["Items"]
-            arr.Push(Map("name", it["name"], "ahkHandles", it["match"],
-                "sectors", DeepCopyObject(it["sectors"])))
+        for it in ProfileMgrState["Items"] {
+            en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
+            arr.Push(Map("name", it["name"], "ahkHandles", it["match"], "enabled", en
+                , "sectors", DeepCopyObject(it["sectors"])))
+        }
         data["profiles"] := arr
 
         text := Json.Stringify(data, true, 2)
@@ -843,6 +869,14 @@ CloseProfileManager(*) {
     }
     ProfileMgrState["Gui"] := 0
     try g.Destroy()
-    if IsObject(parent)
+    if IsObject(parent) {
         try parent.Opt("-Disabled")
+        ; 关闭后把主配置窗口带回前台（之前只解除禁用，窗口可能被压在别的窗口后面，看起来像"窗口消失"）
+        try {
+            if WinExist("ahk_id " parent.Hwnd) {
+                parent.Show()
+                WinActivate("ahk_id " parent.Hwnd)
+            }
+        }
+    }
 }

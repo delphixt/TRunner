@@ -441,13 +441,15 @@ CheckMouseMove() {
         if (rbuttonDown && Abs(dx) <= threshold && Abs(dy) <= threshold)
             return
 
-        ; 首次超过阈值：刷新 Profile 并按圆心定位显示
+        ; 首次超过阈值：先按此刻前台窗口刷新 Profile 并重建扇区图层，再按圆心定位显示
+        ; （否则刚切窗口就拖动时，画面还是上一套扇区，执行却按新 Profile —— 表现为"失灵/不一致"）
         if !hasDragged {
             hasDragged := true
             sinceDown := LastRButtonDownTick ? (tEntry - LastRButtonDownTick) : -1
+            try GetCurrentProfileSectors()
+            try RefreshMenuVisuals(false, true)
             LogInfo("MOUSE", "menu_open mode=drag offset=" dx "," dy " since_down=" sinceDown
                 . "ms prof=" (CurrentProfile = "" ? "默认" : CurrentProfile) " sectors=" TotalSectors)
-            try GetCurrentProfileSectors()
             ResetHighlightState()
             SetLayeredWindowPosition(startMouseX - CX, startMouseY - CY, true)
             isMenuVisible := true
@@ -506,6 +508,9 @@ OpenCircleMenuFromHotkey(*) {
             LogError("RENDER", "menu_gui_init_failed_in_hotkey")
             return
         }
+    } else {
+        ; 确保弹出的扇区与当前 Profile 一致
+        try RefreshMenuVisuals(false, true)
     }
 
     MouseGetPos(&popX, &popY)
@@ -644,8 +649,11 @@ RuntimeMonitor() {
             if (CurrentProfile != oldProfile) {
                 LogInfo("CFG", "profile_switch old=" (oldProfile = "" ? "默认" : oldProfile)
                     . " new=" (CurrentProfile = "" ? "默认" : CurrentProfile) " " TRActiveWinStr())
-                if !configChanged
+                if !configChanged {
                     RefreshMenuVisuals(false, true)
+                    ; 托盘「场景方案」菜单与 Tooltip 跟着刷新，任何时刻状态与实际一致
+                    try UpdateTrayStatus()
+                }
             }
         }
 

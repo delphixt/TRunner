@@ -112,32 +112,46 @@ BuildTrayMenu() {
 
 ; ------------------------------------------------------------
 ; Profile 子菜单（原地刷新，保持托盘菜单顺序不变）
-; 勾选为互斥单选：始终只勾当前项
+; V0.41：每个方案是一个「启用」勾选（可同时启用多个，按前台窗口命中哪个用哪套）；
+; 顶部显示按当前前台窗口实时算出的生效方案，菜单状态与实际弹出的扇区始终一致。
 ; ------------------------------------------------------------
 RefreshProfileMenu() {
     global ProfileMenu, Profiles, CurrentProfile
 
     if !IsObject(ProfileMenu)
         return
+    ; 先按当前前台窗口重算生效方案，保证菜单显示与实际使用一致
+    try GetCurrentProfileSectors()
+
     try ProfileMenu.Delete()
 
-    ProfileMenu.Add("默认", (*) => SwitchProfileByName(""))
-    for name, _ in Profiles
-        ProfileMenu.Add(name, SwitchProfileByName.Bind(name))
+    stateLabel := "当前生效：" (CurrentProfile = "" ? "默认扇区" : CurrentProfile)
+    ProfileMenu.Add(stateLabel, (*) => 0)
+    try ProfileMenu.Disable(stateLabel)
+    hintLabel := "勾选要启用的方案（可多选，命中哪个用哪套）"
+    ProfileMenu.Add(hintLabel, (*) => 0)
+    try ProfileMenu.Disable(hintLabel)
+    ProfileMenu.Add()
 
-    try ProfileMenu.Uncheck("默认")
-    for name, _ in Profiles
-        try ProfileMenu.Uncheck(name)
-    if (CurrentProfile = "") {
-        try ProfileMenu.Check("默认")
-    } else {
-        try ProfileMenu.Check(CurrentProfile)
+    for name, pd in Profiles {
+        ProfileMenu.Add(name, ToggleProfileEnabled.Bind(name))
+        enabled := !(pd.Has("enabled") && !pd["enabled"])
+        try {
+            if enabled
+                ProfileMenu.Check(name)
+            else
+                ProfileMenu.Uncheck(name)
+        }
     }
-
     if MapCount(Profiles) = 0 {
         ProfileMenu.Add()
         ProfileMenu.Add("（未配置 profiles，仅默认扇区）", (*) => 0)
         try ProfileMenu.Disable("（未配置 profiles，仅默认扇区）")
+    }
+    if MapCount(Profiles) > 0 {
+        ProfileMenu.Add()
+        ProfileMenu.Add("全部启用", (*) => SetAllProfilesEnabled(true))
+        ProfileMenu.Add("全部停用（使用默认扇区）", (*) => SetAllProfilesEnabled(false))
     }
 
     ; 图形化管理入口：编辑场景方案的名称 / 匹配条件 / 扇区
