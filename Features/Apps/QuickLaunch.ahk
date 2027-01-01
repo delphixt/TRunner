@@ -70,10 +70,9 @@ RefreshQuickLaunchMenu() {
 }
 
 ; 子菜单点击程序项：切换是否参与「立即启动全部」，并立即写回配置。
-; AHK 菜单项的回调在菜单结束模态循环之后才执行——即回调运行时菜单已经关闭，
-; 显示期间做结构性重建并不能让菜单保持打开。因此这里在勾选、写盘、
-; 刷新托盘状态完成后，用短定时器把子菜单重新 Show 出来（光标位置），
-; 实现「点击勾选项后菜单保持打开」，方便连续勾选/取消多个程序。
+; 说明：AHK 菜单项点击后菜单关闭是 Windows 系统行为，回调里无法保持打开；
+; 需要连续调整勾选时，请用「管理待启动程序」窗口——列表每行左侧有复选框，
+; 勾选状态与托盘子菜单一致，保存后立即生效。
 ToggleQuickLaunchItem(idx, *) {
     global QuickLaunchItems
     if (idx < 1 || idx > QuickLaunchItems.Length)
@@ -84,14 +83,6 @@ ToggleQuickLaunchItem(idx, *) {
         return
     }
     StatusOrRefresh()
-    SetTimer(ReshowQuickLaunchMenu, -30)
-}
-
-; 勾选后重新打开「一键启动」子菜单，保持打开以便连续操作
-ReshowQuickLaunchMenu() {
-    global QuickLaunchMenu
-    if IsObject(QuickLaunchMenu)
-        try QuickLaunchMenu.Show()
 }
 
 StatusOrRefresh() {
@@ -239,7 +230,11 @@ ShowQuickLaunchManager(*) {
     g.MarginY := 10
     QuickLaunchMgrGui := g
 
-    lv := g.Add("ListView", "xm w780 h320 Grid -Multi", ["名称", "程序/路径", "启动参数"])
+    hint := g.Add("Text", "xm w780 c666666",
+        "每行左侧的复选框：勾选 = 参与「一键启动」，不勾选 = 不启动；勾选状态与托盘「一键启动」子菜单一致，点「保存」立即生效。")
+    hint.SetFont("s9", "微软雅黑")
+
+    lv := g.Add("ListView", "xm y+6 w780 h320 Grid -Multi Checked", ["名称", "程序/路径", "启动参数"])
     PopulateQuickLaunchLV(lv, work)
 
     btnAdd := g.Add("Button", "xm y+10 w100", "添加程序…")
@@ -247,8 +242,6 @@ ShowQuickLaunchManager(*) {
     btnDel := g.Add("Button", "x+8 w70", "删除")
     btnUp := g.Add("Button", "x+16 w70", "上移")
     btnDown := g.Add("Button", "x+8 w70", "下移")
-    tip := g.Add("Text", "x+12 yp+5 w330 c666666", "取消勾选则不参与「立即启动全部」。")
-    tip.SetFont("s9", "微软雅黑")
 
     btnSave := g.Add("Button", "xm y+16 w90 Default", "保存")
     btnCancel := g.Add("Button", "x+10 w90", "取消")
@@ -301,7 +294,7 @@ ShowQuickLaunchManager(*) {
     btnSave.OnEvent("Click", Save)
     btnCancel.OnEvent("Click", CloseMgr)
 
-    g.Show("w800 h440")
+    g.Show("w800 h468")
 }
 
 MakeQuickLaunchEntryFromPath(path) {
