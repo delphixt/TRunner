@@ -69,18 +69,29 @@ RefreshQuickLaunchMenu() {
     QuickLaunchMenu.Add("管理待启动程序…", (*) => ShowQuickLaunchManager())
 }
 
-; 子菜单点击程序项：切换是否参与「立即启动全部」，并立即写回配置
-; 刻意让子菜单保持打开：UpdateTrayStatus 会经 RefreshQuickLaunchMenu 对子菜单
-; 做结构性重建，而菜单显示期间的结构性重建会使菜单保持打开——
-; 这是期望行为，方便连续勾选/取消多个程序，点一次关一次反而麻烦。
+; 子菜单点击程序项：切换是否参与「立即启动全部」，并立即写回配置。
+; AHK 菜单项的回调在菜单结束模态循环之后才执行——即回调运行时菜单已经关闭，
+; 显示期间做结构性重建并不能让菜单保持打开。因此这里在勾选、写盘、
+; 刷新托盘状态完成后，用短定时器把子菜单重新 Show 出来（光标位置），
+; 实现「点击勾选项后菜单保持打开」，方便连续勾选/取消多个程序。
 ToggleQuickLaunchItem(idx, *) {
     global QuickLaunchItems
     if (idx < 1 || idx > QuickLaunchItems.Length)
         return
     QuickLaunchItems[idx]["enabled"] := !QuickLaunchItems[idx]["enabled"]
-    if !SaveQuickLaunchConfig()
+    if !SaveQuickLaunchConfig() {
         QuickLaunchItems[idx]["enabled"] := !QuickLaunchItems[idx]["enabled"]
+        return
+    }
     StatusOrRefresh()
+    SetTimer(ReshowQuickLaunchMenu, -30)
+}
+
+; 勾选后重新打开「一键启动」子菜单，保持打开以便连续操作
+ReshowQuickLaunchMenu() {
+    global QuickLaunchMenu
+    if IsObject(QuickLaunchMenu)
+        try QuickLaunchMenu.Show()
 }
 
 StatusOrRefresh() {
