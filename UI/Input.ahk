@@ -150,7 +150,7 @@ $RButton:: {
     global timerActive, hasDragged, menuWasOpen, isInteracting
     global rbuttonDown, isMenuVisible, rightButtonForwarded
     global isForwardingRightButton, ourRButtonDown, PressWindowHwnd
-    global CurrentProfile, TotalSectors, LastRButtonDownTick, LastPollTick
+    global ateRightButtonDown, CurrentProfile, TotalSectors, LastRButtonDownTick, LastPollTick
 
     tEntry := A_TickCount
     if isForwardingRightButton {
@@ -164,6 +164,25 @@ $RButton:: {
         LogWarn("STATE", "rbtn_down_leftover flags=" leftover " state=[" TRStateStr() "]")
 
     MouseGetPos(&downX, &downY)
+
+    ; V0.42：鼠标在倒计时浮窗上右键 → 打开倒计时专用菜单（即使浮窗处于鼠标穿透也生效：
+    ; 这里的 $RButton 热键在系统分发前拦截，不会漏到下面的窗口）
+    try {
+        if IsCountdownUnderMouse(downX, downY) {
+            LogInfo("MOUSE", "countdown_menu_open pos=" downX "," downY)
+            ateRightButtonDown := true
+            ShowTaskCountdownMenu()
+            ; 菜单打开期间若右键已松开，Up 事件可能没被 Up 热键处理；这里兜底复位，
+            ; 避免 ateRightButtonDown 残留把下一次普通右键的 Up 吞掉
+            if !GetKeyState("RButton", "P")
+                ateRightButtonDown := false
+            return
+        }
+    } catch as e {
+        LogErrorExc("MOUSE", "countdown_menu_failed", e)
+        ateRightButtonDown := false
+    }
+
     LogInfo("MOUSE", "rbtn_down pos=" downX "," downY " phys=(" TRPhysStr() ")"
         . " prof=" (CurrentProfile = "" ? "默认" : CurrentProfile) " sectors=" TotalSectors
         . " prev=[" TRStateStr() "]")

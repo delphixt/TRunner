@@ -19,6 +19,13 @@
 AlertMgrGui := ""
 AlertMgrLV := ""
 AlertMgrNextText := ""
+AlertMgrScopeCtl := ""
+AlertMgrPickBtn := ""
+AlertMgrChkThrough := ""
+AlertMgrChkDrag := ""
+AlertMgrChkCount := ""
+AlertMgrSoundChk := ""
+AlertMgrStrongChk := ""
 AlertFile := ""
 AlertData := Map()          ; 原始配置（enabled/sound/strong/alerts/countdown）
 AlertRuntime := Map()       ; id -> { due:[秒], ptr:1 }
@@ -667,7 +674,7 @@ ShowReminderManager(*) {
 
 ShowTimedAlertManager(*) {
     global AlertMgrGui, AlertMgrLV, AlertMgrNextText
-    global AlertMgrScopeCtl, AlertMgrPickBtn, AlertMgrChkThrough, AlertMgrChkDrag
+    global AlertMgrScopeCtl, AlertMgrPickBtn, AlertMgrChkThrough, AlertMgrChkDrag, AlertMgrChkCount
 
     InitializeTimedAlertFeature()
 
@@ -724,6 +731,7 @@ ShowTimedAlertManager(*) {
     AlertMgrPickBtn := btnPick
     AlertMgrChkThrough := chkThrough
     AlertMgrChkDrag := chkDrag
+    AlertMgrChkCount := chkCount
 
     AlertMgrNextText := g.Add("Text", "xm y+12 w800 c666666", "下次触发：—")
     g.Add("Text", "xm y+4 w800 c666666",
@@ -754,9 +762,7 @@ ShowTimedAlertManager(*) {
     chkStrong.Value := (AlertData.Has("strong") && AlertData["strong"]) ? true : false
 
     cd := AlertCountdownCfg()
-    chkCount.Value := cd["enabled"]
-    chkThrough.Value := cd["clickthrough"]
-    chkDrag.Value := cd["draggable"]
+    SyncCountdownMgrControls(cd)
 
     RefreshAlertList()
     g.Show("w830 h545")
@@ -1052,31 +1058,28 @@ TaskCountdownApplyMouseMode(cd) {
 
 ; 倒计时范围下拉：1=最近触发的一条 2=指定任务 3=全部任务
 ChangeAlertCountdownScope(ctrl, *) {
-    global AlertData, AlertMgrGui
-    cd := AlertCountdownCfg()
+    global AlertMgrGui
+    scope := "next"
     switch ctrl.Value {
-        case 2: cd["scope"] := "selected"
-        case 3: cd["scope"] := "all"
-        default: cd["scope"] := "next"
+        case 2: scope := "selected"
+        case 3: scope := "all"
     }
-    AlertData["countdown"] := cd
-    SaveAlertData()
-    RefreshTaskCountdown()
-    if (cd["scope"] = "selected" && cd["ids"].Length = 0)
+    cd := SetCountdownScope(scope)
+    if (scope = "selected" && cd["ids"].Length = 0)
         ShowInlineToast(AlertMgrGui, "请再点「选择任务…」勾选要显示倒计时的任务。", 3200)
     else
         ShowInlineToast(AlertMgrGui, "倒计时显示范围已更新。", 2000)
 }
 
 ; 多选对话框：勾选要显示倒计时的任务（可多选）；可重入，不阻塞主循环
+; V0.42：管理窗口没开时（从倒计时右键菜单进入）也能用，owner 自适应
 PickCountdownTasks(*) {
-    global AlertData, AlertMgrGui, AlertMgrScopeCtl
+    global AlertData, AlertMgrGui
 
-    if !IsObject(AlertMgrGui)
-        return
     alerts := AlertData["alerts"]
+    owner := IsObject(AlertMgrGui) ? AlertMgrGui : 0
     if (alerts.Length = 0) {
-        ShowInlineToast(AlertMgrGui, "还没有定时任务，先点「新增」添加一条。", 2800)
+        ShowInlineToast(owner, "还没有定时任务，先点「新增」添加一条。", 2800)
         return
     }
     cd := AlertCountdownCfg()
@@ -1084,7 +1087,7 @@ PickCountdownTasks(*) {
     for id in cd["ids"]
         sel[id] := true
 
-    g := Gui("+Owner" AlertMgrGui.Hwnd " -MinimizeBox", "选择倒计时任务")
+    g := Gui((IsObject(owner) ? "+Owner" owner.Hwnd " " : "") "-MinimizeBox", "选择倒计时任务")
     g.SetFont("s10", "微软雅黑")
     lv := g.Add("ListView", "xm ym w420 h250 Grid -Multi Checked", ["编号", "名称", "动作", "模式"])
     row := 0
@@ -1119,11 +1122,10 @@ PickCountdownTasks(*) {
         cd2["ids"] := ids
         AlertData["countdown"] := cd2
         SaveAlertData()
-        if IsObject(AlertMgrScopeCtl)
-            try AlertMgrScopeCtl.Value := 2
+        SyncCountdownMgrControls(cd2)
         try g.Destroy()
         RefreshTaskCountdown()
-        ShowInlineToast(AlertMgrGui, "倒计时已限定为指定的 " ids.Length " 条任务。", 2400)
+        ShowInlineToast(owner, "倒计时已限定为指定的 " ids.Length " 条任务。", 2400)
     }
     Cancel(*) {
         try g.Destroy()
@@ -1147,40 +1149,186 @@ ToggleAlertCountdown(ctrl, *) {
     ShowInlineToast(AlertMgrGui, ctrl.Value ? "已显示倒计时浮窗。" : "已关闭倒计时浮窗。", 2200)
 }
 
-ToggleAlertCountdownThrough(ctrl, *) {
-    global AlertData, AlertMgrGui, AlertMgrChkDrag
+; 统一写回倒计时开关/穿透/拖动/范围，并同步管理窗口控件（若开着）
+; V0.42：倒计时右键菜单与管理窗口共用这一组函数，避免两处状态不同步
+SetCountdownThrough(through) {
+    global AlertData
     cd := AlertCountdownCfg()
-    through := ctrl.Value ? true : false
+    through := through ? true : false
     cd["clickthrough"] := through
-    if (through && cd["draggable"]) {
+    if through
         cd["draggable"] := false
-        if IsObject(AlertMgrChkDrag)
-            try AlertMgrChkDrag.Value := 0
-    }
     AlertData["countdown"] := cd
     SaveAlertData()
+    SyncCountdownMgrControls(cd)
     RefreshTaskCountdown()
+}
+
+SetCountdownDrag(drag) {
+    global AlertData
+    cd := AlertCountdownCfg()
+    drag := drag ? true : false
+    cd["draggable"] := drag
+    if drag
+        cd["clickthrough"] := false
+    AlertData["countdown"] := cd
+    SaveAlertData()
+    SyncCountdownMgrControls(cd)
+    RefreshTaskCountdown()
+}
+
+SetCountdownScope(scope) {
+    global AlertData
+    cd := AlertCountdownCfg()
+    if !(scope = "next" || scope = "selected" || scope = "all")
+        scope := "next"
+    cd["scope"] := scope
+    AlertData["countdown"] := cd
+    SaveAlertData()
+    SyncCountdownMgrControls(cd)
+    RefreshTaskCountdown()
+    return cd
+}
+
+SyncCountdownMgrControls(cd) {
+    global AlertMgrChkThrough, AlertMgrChkDrag, AlertMgrScopeCtl, AlertMgrChkCount
+    if IsObject(AlertMgrChkThrough)
+        try AlertMgrChkThrough.Value := cd["clickthrough"] ? 1 : 0
+    if IsObject(AlertMgrChkDrag)
+        try AlertMgrChkDrag.Value := cd["draggable"] ? 1 : 0
+    if IsObject(AlertMgrChkCount)
+        try AlertMgrChkCount.Value := cd["enabled"] ? 1 : 0
+    if IsObject(AlertMgrScopeCtl) {
+        idx := 1
+        if (cd["scope"] = "selected")
+            idx := 2
+        else if (cd["scope"] = "all")
+            idx := 3
+        try AlertMgrScopeCtl.Value := idx
+    }
+}
+
+ToggleAlertCountdownThrough(ctrl, *) {
+    global AlertMgrGui
+    through := ctrl.Value ? true : false
+    SetCountdownThrough(through)
     ShowInlineToast(AlertMgrGui, through
-        ? "已开启鼠标穿透：点击会落到浮窗下面的窗口。"
+        ? "已开启鼠标穿透：点击会落到浮窗下面的窗口（右键浮窗仍可打开菜单）。"
         : "已关闭鼠标穿透：浮窗会挡住下面的点击。", 2600)
 }
 
 ToggleAlertCountdownDraggable(ctrl, *) {
-    global AlertData, AlertMgrGui, AlertMgrChkThrough
-    cd := AlertCountdownCfg()
+    global AlertMgrGui
     drag := ctrl.Value ? true : false
-    cd["draggable"] := drag
-    if drag {
-        cd["clickthrough"] := false
-        if IsObject(AlertMgrChkThrough)
-            try AlertMgrChkThrough.Value := 0
-    }
-    AlertData["countdown"] := cd
-    SaveAlertData()
-    RefreshTaskCountdown()
+    SetCountdownDrag(drag)
     ShowInlineToast(AlertMgrGui, drag
         ? "已开启拖动：按住倒计时浮窗拖到任意位置，松手即保存位置。"
         : "已关闭拖动：倒计时按已保存的位置显示（可再勾选「鼠标穿透」）。", 2800)
+}
+
+; ------------------------------------------------------------
+; V0.42：倒计时浮窗右键菜单
+; 鼠标在浮窗矩形内右键时由 Input.ahk 的 $RButton 捕获并调用，
+; 即使开启「鼠标穿透」也能弹出（热键在系统分发前拦截）。
+; ------------------------------------------------------------
+IsCountdownUnderMouse(mx := "", my := "") {
+    global TaskCountdownGui, TaskCountdownVisible, TaskCountdownW, TaskCountdownH
+    if !IsObject(TaskCountdownGui) || !TaskCountdownVisible
+        return false
+    if (mx = "" || my = "")
+        MouseGetPos(&mx, &my)
+    wx := 0, wy := 0, ww := 0, wh := 0
+    try {
+        if !TaskCountdownGui.Hwnd || !WinExist("ahk_id " TaskCountdownGui.Hwnd)
+            return false
+        WinGetPos(&wx, &wy, &ww, &wh, "ahk_id " TaskCountdownGui.Hwnd)
+    } catch {
+        return false
+    }
+    if (ww <= 0)
+        ww := TaskCountdownW
+    if (wh <= 0)
+        wh := TaskCountdownH
+    return (mx >= wx && mx < wx + ww && my >= wy && my < wy + wh)
+}
+
+ToggleCountdownDragFromMenu(*) {
+    cd := AlertCountdownCfg()
+    SetCountdownDrag(!cd["draggable"])
+}
+
+ToggleCountdownThroughFromMenu(*) {
+    cd := AlertCountdownCfg()
+    SetCountdownThrough(!cd["clickthrough"])
+}
+
+ResetCountdownPositionFromMenu(*) {
+    global AlertData
+    cd := AlertCountdownCfg()
+    cd.Delete("x")
+    cd.Delete("y")
+    AlertData["countdown"] := cd
+    SaveAlertData()
+    RefreshTaskCountdown()
+    ShowInlineToast(0, "倒计时浮窗位置已重置为右上角。", 2000)
+}
+
+PickCountdownTasksFromMenu(*) {
+    PickCountdownTasks()
+}
+
+DisableCountdownFromMenu(*) {
+    global AlertData
+    cd := AlertCountdownCfg()
+    cd["enabled"] := false
+    AlertData["countdown"] := cd
+    SaveAlertData()
+    SyncCountdownMgrControls(cd)
+    RefreshTaskCountdown()
+    ShowInlineToast(0, "倒计时浮窗已关闭；可在「定时任务」窗口重新勾选「显示倒计时」。", 2800)
+}
+
+ExitFromCountdownMenu(*) {
+    res := OwnedMsgBox(0, "确定退出 TRunner？`n`n圆形菜单与定时任务都会停止。", AppName, "YesNo Icon!")
+    if (res = "Yes")
+        ExitApp()
+}
+
+; 构建并弹出倒计时右键菜单；返回菜单对象（便于诊断）
+ShowTaskCountdownMenu(*) {
+    cd := AlertCountdownCfg()
+    m := Menu()
+
+    m.Add("打开定时任务管理…", (*) => ShowTimedAlertManager())
+    m.Add("打开配置设置…", (*) => ShowConfigEditor())
+    m.Add()
+
+    m.Add("显示：最近触发的一条", (*) => SetCountdownScope("next"))
+    m.Add("显示：指定任务（选择…）", PickCountdownTasksFromMenu)
+    m.Add("显示：全部任务", (*) => SetCountdownScope("all"))
+    if (cd["scope"] = "next") {
+        try m.Check("显示：最近触发的一条")
+    } else if (cd["scope"] = "all") {
+        try m.Check("显示：全部任务")
+    } else {
+        try m.Check("显示：指定任务（选择…）")
+    }
+
+    m.Add()
+    m.Add("可拖动（按住浮窗移动）", ToggleCountdownDragFromMenu)
+    if cd["draggable"]
+        try m.Check("可拖动（按住浮窗移动）")
+    m.Add("鼠标穿透（点击落到下面窗口）", ToggleCountdownThroughFromMenu)
+    if cd["clickthrough"]
+        try m.Check("鼠标穿透（点击落到下面窗口）")
+    m.Add("重置位置到右上角", ResetCountdownPositionFromMenu)
+
+    m.Add()
+    m.Add("关闭倒计时浮窗", DisableCountdownFromMenu)
+    m.Add("退出 TRunner…", ExitFromCountdownMenu)
+
+    try m.Show()
+    return m
 }
 
 TestAlertNotification(*) {

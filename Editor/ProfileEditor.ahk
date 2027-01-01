@@ -498,6 +498,7 @@ OpenProfileManager(*) {
         . "例：ahk_exe Code.exe|ahk_class CabinetWClass（进程名见任务管理器「详细信息」）")
 
     chkEnabled := g.Add("Checkbox", "x486 y266 w400", "启用此方案（参与按前台窗口自动切换；可同时启用多个）")
+    chkEnabled.OnEvent("Click", ProfileEnabledChkChanged)
     ProfileMgrState["EnabledChk"] := chkEnabled
 
     info := g.Add("Text", "x486 y292 w400 h22 c666666", "")
@@ -505,6 +506,10 @@ OpenProfileManager(*) {
 
     bSectors := g.Add("Button", "x486 y330 w190 h30", "编辑此方案扇区 →")
     bDefault := g.Add("Button", "x686 y330 w190 h30", "切回默认扇区")
+    ; V0.42：按钮下方说明这两个按钮的作用（用户反馈不清楚「切回默认扇区」干什么）
+    g.Add("Text", "x486 y366 w400 h46 c666666",
+        "「切回默认扇区」：退出当前方案的扇区编辑，把主配置窗口的列表切回默认扇区（当前方案不会被删除，"
+        . "它的扇区仍原样保留，随时可再点「编辑此方案扇区 →」回来改）。")
 
     bNew := g.Add("Button", "x16 y424 w78", "新建")
     bCopy := g.Add("Button", "x+6 w78", "复制")
@@ -561,6 +566,33 @@ RefreshProfileList() {
     lv.ModifyCol(2, 214)
     lv.ModifyCol(3, 54)
     lv.ModifyCol(4, 46)
+}
+
+; 右侧「启用此方案」复选框变化时：立即写回当前项并同步列表「启用」列
+; （此前缺 Change 事件，列表列要等到重开窗口/保存才变，看起来像没勾上）
+ProfileEnabledChkChanged(ctrl, *) {
+    global ProfileMgrState
+    row := ProfileMgrState["Sel"]
+    if (row < 1 || row > ProfileMgrState["Items"].Length)
+        return
+    it := ProfileMgrState["Items"][row]
+    en := ctrl.Value ? true : false
+    it["enabled"] := en
+    RefreshProfileRow(row)
+    if IsObject(ProfileMgrState["Bar"])
+        ProfileMgrState["Bar"].Text := "已" (en ? "启用" : "停用") "方案「" it["name"] "」（点「保存」写回配置并立即生效）。"
+}
+
+; 重绘列表某一行的文字与「启用」列（不整表重建，保留当前选中行）
+RefreshProfileRow(row) {
+    global ProfileMgrState
+    lv := ProfileMgrState["LV"]
+    if !IsObject(lv) || row < 1 || row > ProfileMgrState["Items"].Length
+        return
+    it := ProfileMgrState["Items"][row]
+    cnt := IsObject(it["sectors"]) ? MapCount(it["sectors"]) : 0
+    en := it.Has("enabled") ? (it["enabled"] ? true : false) : true
+    try lv.Modify(row, "", it["name"], it["match"], cnt, en ? "✔" : "")
 }
 
 OnProfileSelChange(lv, row) {
@@ -729,10 +761,10 @@ ProfileEditSectors(*) {
     EditorState.Sectors := DeepCopyObject(it["sectors"])
     EditorState.EditingProfile := it["name"]
     RefreshListView()
-    try EditorState.MainGui.Title := AppName " " AppVersion " - 配置设置（场景方案：" it["name"] "）"
+    UpdateConfigEditorTitle()
     EditorState.Modified := true
     CloseProfileManager()
-    ShowInlineToast(EditorState.MainGui, "已切换到方案「" it["name"] "」的扇区。改完点「保存配置」，切回默认请再进「场景方案」点「切回默认扇区」。")
+    ShowInlineToast(EditorState.MainGui, "已切换到方案「" it["name"] "」的扇区。标题栏会显示正在编辑哪个方案的扇区；改完点「保存配置」，切回默认请再进「场景方案」点「切回默认扇区」。", 3600)
 }
 
 ; 主界面「场景方案」按钮的副入口：退出方案编辑，回到默认扇区
@@ -748,9 +780,12 @@ ProfileEditDefault(*) {
     EditorState.DefaultSectorsBackup := ""
     EditorState.EditingProfile := ""
     RefreshListView()
-    try EditorState.MainGui.Title := AppName " " AppVersion " - 配置设置"
-    if IsObject(ProfileMgrState["Info"])
-        ProfileMgrState["Info"].Text := "已切回默认扇区"
+    UpdateConfigEditorTitle()
+    ; 管理窗口可能已经关闭（控件已销毁），写提示前先确保仍然有效
+    try {
+        if IsObject(ProfileMgrState["Info"]) && WinExist("ahk_id " ProfileMgrState["Info"].Hwnd)
+            ProfileMgrState["Info"].Text := "已切回默认扇区"
+    }
     ShowInlineToast(IsObject(ProfileMgrState["Gui"]) ? ProfileMgrState["Gui"] : EditorState.MainGui,
         "已切回默认扇区，列表现在编辑的是顶层扇区。", 2800)
 }
@@ -790,6 +825,8 @@ ProfileSaveAll(*) {
         EditorState.EditingProfile := ProfileMgrState["Items"][prevRow]["name"]
     else if (prevRow = 0 && EditorState.EditingProfile != "")
         EditorState.EditingProfile := ""
+    ; 方案改名后标题栏里的方案名也要跟着变
+    UpdateConfigEditorTitle()
 
     ; 直接写入 Settings.json 并当场应用：不再需要回「配置设置」点保存，
     ; 也不需要重载脚本（ApplyConfigChangesInPlace 会重新加载配置、切换场景并刷新托盘菜单）

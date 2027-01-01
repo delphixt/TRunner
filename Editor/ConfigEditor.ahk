@@ -243,6 +243,20 @@ class EditorState {
     static DefaultSectorsBackup := ""
 }
 
+; V0.42：标题栏常驻显示当前正在编辑的扇区属于「哪个场景方案」还是默认扇区
+; （切方案、切回默认、方案改名、重新打开配置窗口后都统一走这里刷新）
+UpdateConfigEditorTitle() {
+    global EditorState
+    if !IsObject(EditorState.MainGui)
+        return
+    prof := Trim(String(EditorState.EditingProfile))
+    if (prof != "")
+        title := AppName " " AppVersion " - 配置设置【正在编辑场景方案：" prof " 的扇区】"
+    else
+        title := AppName " " AppVersion " - 配置设置【正在编辑：默认扇区】"
+    try EditorState.MainGui.Title := title
+}
+
 ; 诊断跟踪：仅 --editoropen 模式下写 editor.log，正常运行不产生任何 IO
 EditorTrace(msg) {
     if (A_Args.Length && String(A_Args[1]) = "--editoropen")
@@ -302,6 +316,9 @@ LoadConfigFile() {
     EditorState.Sectors := ExtractSectors(data)
     EditorState.Modified := false
     EditorState.Closing := false
+    ; 重新加载配置 = 回到默认扇区编辑；防止上次编辑方案的状态残留导致标题与内容不一致
+    EditorState.EditingProfile := ""
+    EditorState.DefaultSectorsBackup := ""
     return true
 }
 
@@ -438,9 +455,15 @@ SaveConfigFile(showSuccess := true) {
         if showSuccess {
             ; V0.31：保存成功改在编辑器窗口内弹轻提示（不再用右下角通知条），
             ; 既不抢焦点，也不会被主窗口挡住
+            ; V0.42：提示里明确写出这次保存的是「哪个场景方案的扇区」还是默认扇区，
+            ; 与标题栏一致；不再额外弹模态确认框打断连续保存
             SplitPath(bak, &bakName)
-            ShowInlineToast(EditorState.MainGui,
-                "配置已保存并立即应用。备份：" bakName, 2800)
+            if (editingProfile != "")
+                ShowInlineToast(EditorState.MainGui,
+                    "已保存【场景方案：" editingProfile "】的扇区（" MapCount(EditorState.Sectors) " 个）并立即应用。备份：" bakName, 3200)
+            else
+                ShowInlineToast(EditorState.MainGui,
+                    "已保存【默认扇区】（" MapCount(EditorState.Sectors) " 个）并立即应用。备份：" bakName, 3200)
         }
         return true
     } catch as e {
@@ -712,6 +735,7 @@ BuildMainGui() {
     bClose.OnEvent("Click", ConfirmCloseEditor)
 
     RefreshListView()
+    UpdateConfigEditorTitle()
     g.Show("w1100 h550")
 }
 
@@ -1539,8 +1563,10 @@ ConfirmCloseEditor(*) {
         return
 
     if EditorState.Modified {
+        prof := Trim(String(EditorState.EditingProfile))
+        targetDesc := (prof != "") ? "场景方案「" prof "」的扇区" : "默认扇区"
         result := OwnedMsgBox(EditorState.MainGui,
-            "配置已经修改但尚未保存。`n`n是否保存后再关闭配置窗口？",
+            "当前正在编辑" targetDesc "，配置已经修改但尚未保存。`n`n是否保存后再关闭配置窗口？",
             AppName " " AppVersion " - 配置设置",
             "YesNoCancel Icon!"
         )
