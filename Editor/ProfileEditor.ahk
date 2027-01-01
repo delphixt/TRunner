@@ -53,7 +53,7 @@ LoadProfilesIntoItems() {
     return items
 }
 
-; 当前 EditingProfile 指向的方案，把主编辑器里的扇区写回它的内存副本
+; 把当前正在编辑的方案，把主编辑器里的扇区写回它的内存副本
 SyncSectorsToProfileMemory() {
     global EditorState, ProfileMgrState
     if (EditorState.EditingProfile = "")
@@ -65,6 +65,104 @@ SyncSectorsToProfileMemory() {
             return
         }
     }
+}
+
+; 把内存 Items 写回 EditorState.ConfigData["profiles"]（不做校验，供
+; 关闭窗口自动保存与 ProfileSaveAll 复用），使配置与界面内容始终一致
+SyncItemsToConfigData() {
+    global EditorState, ProfileMgrState
+    arr := []
+    for it in ProfileMgrState["Items"]
+        arr.Push(Map("name", it["name"], "ahkHandles", it["match"], "sectors", it["sectors"]))
+    EditorState.ConfigData["profiles"] := arr
+    EditorState.Modified := true
+}
+
+; ------------------------------------------------------------
+; 案例方案：Chrome / WPS / Office，一键插入（同名方案不重复插入）
+; 路径按常见安装位置填写，与实际不符时用户自行编辑修改
+; ------------------------------------------------------------
+ProfileExRun(name, target) {
+    return Map("name", name, "type", "run", "target", target, "icon", "")
+}
+
+ProfileExMenu(name, items) {
+    return Map("name", name, "type", "menu", "items", items, "sub", Map(), "icon", "")
+}
+
+ProfileExItem(text, cmd) {
+    return Map("text", text, "cmd", cmd, "icon", "")
+}
+
+ProfileBuildExamples() {
+    chrome := Map(
+        "name", "案例：Chrome 浏览器",
+        "match", "ahk_exe chrome.exe",
+        "sectors", Map(
+            "1", ProfileExRun("打开浏览器", "C:\Program Files\Google\Chrome\Application\chrome.exe"),
+            "2", ProfileExRun("恢复上次会话", "C:\Program Files\Google\Chrome\Application\chrome.exe --restore-last-session"),
+            "3", ProfileExMenu("常用网站", [
+                ProfileExItem("知乎", "https://www.zhihu.com"),
+                ProfileExItem("哔哩哔哩", "https://www.bilibili.com"),
+                ProfileExItem("必应搜索", "https://www.bing.com"),
+                ProfileExItem("---", "---"),
+                ProfileExItem("GitHub", "https://github.com")
+            ])))
+
+    wps := Map(
+        "name", "案例：WPS 办公",
+        "match", "ahk_exe wps.exe|ahk_exe et.exe|ahk_exe wpp.exe|ahk_exe ksolaunch.exe",
+        "sectors", Map(
+            "1", ProfileExRun("WPS 主程序", "D:\Program Files\WPS Office\ksolaunch.exe"),
+            "2", ProfileExMenu("新建办公文档", [
+                ProfileExItem("文字 (Word)", "D:\Program Files\WPS Office\office6\wps.exe"),
+                ProfileExItem("表格 (Excel)", "D:\Program Files\WPS Office\office6\et.exe"),
+                ProfileExItem("演示 (PPT)", "D:\Program Files\WPS Office\office6\wpp.exe")
+            ]),
+            "3", Map("name", "切换窗口置顶", "type", "function", "function", "ToggleWindowAlwaysOnTop", "icon", "")))
+
+    office := Map(
+        "name", "案例：Word/Excel",
+        "match", "ahk_exe winword.exe|ahk_exe excel.exe",
+        "sectors", Map(
+            "1", ProfileExRun("打开 Word", "%ProgramFiles%\Microsoft Office\root\Office16\WINWORD.EXE"),
+            "2", ProfileExRun("打开 Excel", "%ProgramFiles%\Microsoft Office\root\Office16\EXCEL.EXE"),
+            "3", ProfileExMenu("办公常用", [
+                ProfileExItem("任务管理器", "function:OpenTaskManager"),
+                ProfileExItem("记事本", "%SystemRoot%\System32\notepad.exe"),
+                ProfileExItem("计算器", "%SystemRoot%\System32\calc.exe")
+            ])))
+
+    return [chrome, wps, office]
+}
+
+ProfileInsertExamples(*) {
+    global ProfileMgrState
+    CommitProfileForm()
+    examples := ProfileBuildExamples()
+    added := 0
+    for ex in examples {
+        exists := false
+        for it in ProfileMgrState["Items"] {
+            if (it["name"] = ex["name"]) {
+                exists := true
+                break
+            }
+        }
+        if exists
+            continue
+        ProfileMgrState["Items"].Push(ex)
+        added += 1
+    }
+    if (added = 0) {
+        ProfileMgrState["Bar"].Text := "三个案例方案已存在，未重复插入。"
+        return
+    }
+    RefreshProfileList()
+    ProfileMgrState["Sel"] := ProfileMgrState["Items"].Length - added + 1
+    ProfileMgrState["LV"].Modify(ProfileMgrState["Sel"], "Select Focus Vis")
+    OnProfileSelChange(ProfileMgrState["LV"], ProfileMgrState["Sel"])
+    ProfileMgrState["Bar"].Text := "已插入 " added " 个案例方案（Chrome/WPS/Office）。路径按常见安装位置填写，与实际不符请选中后修改；点「保存」生效。"
 }
 
 ; ------------------------------------------------------------
@@ -88,9 +186,17 @@ OpenProfileManager(*) {
         ProfileMgrState["Gui"] := 0
     }
 
-    ; 先把当前正在编辑的方案（若有）同步回内存，避免来回切换丢改动
-    SyncSectorsToProfileMemory()
+    ; 从配置载入方案列表；若主编辑器正编辑某个方案，把它的工作副本
+    ; （可能尚未保存到配置文件）合并进新列表，避免反复打开丢内容
     ProfileMgrState["Items"] := LoadProfilesIntoItems()
+    if (EditorState.EditingProfile != "") {
+        loop ProfileMgrState["Items"].Length {
+            if (ProfileMgrState["Items"][A_Index]["name"] = EditorState.EditingProfile) {
+                ProfileMgrState["Items"][A_Index]["sectors"] := DeepCopyObject(EditorState.Sectors)
+                break
+            }
+        }
+    }
 
     parent := EditorState.MainGui
     parent.Opt("+Disabled")
@@ -136,7 +242,8 @@ OpenProfileManager(*) {
     bDel := g.Add("Button", "x+6 w78", "删除")
     bUp := g.Add("Button", "x+16 w78", "上移")
     bDown := g.Add("Button", "x+6 w78", "下移")
-    bSave := g.Add("Button", "x+16 w96 Default", "保存")
+    bExample := g.Add("Button", "x+16 w96", "插入案例")
+    bSave := g.Add("Button", "x+6 w96 Default", "保存")
     bClose := g.Add("Button", "x+6 w78", "关闭")
 
     bar := g.Add("Text", "x16 y460 w860 h26 c666666", "")
@@ -151,6 +258,7 @@ OpenProfileManager(*) {
     bDefault.OnEvent("Click", (*) => ProfileEditDefault())
     bSave.OnEvent("Click", (*) => ProfileSaveAll())
     bClose.OnEvent("Click", (*) => CloseProfileManager())
+    bExample.OnEvent("Click", (*) => ProfileInsertExamples())
 
     g.OnEvent("Close", (*) => CloseProfileManager())
     g.OnEvent("Escape", (*) => CloseProfileManager())
@@ -333,6 +441,10 @@ ProfileEditSectors(*) {
     ; 先把当前正在编辑的方案同步回它自己的内存副本
     SyncSectorsToProfileMemory()
 
+    ; 若当前正在编辑默认扇区且未保存，先暂存工作副本，「切回默认扇区」时恢复
+    if (EditorState.EditingProfile = "")
+        EditorState.DefaultSectorsBackup := DeepCopyObject(EditorState.Sectors)
+
     EditorState.Sectors := DeepCopyObject(it["sectors"])
     EditorState.EditingProfile := it["name"]
     RefreshListView()
@@ -346,7 +458,13 @@ ProfileEditSectors(*) {
 ProfileEditDefault(*) {
     global EditorState, ProfileMgrState
     SyncSectorsToProfileMemory()
-    EditorState.Sectors := ExtractSectors(EditorState.ConfigData)
+    ; 优先恢复进入方案编辑前暂存的默认扇区工作副本（含未保存的改动）
+    if IsObject(EditorState.DefaultSectorsBackup) && MapCount(EditorState.DefaultSectorsBackup) > 0 {
+        EditorState.Sectors := EditorState.DefaultSectorsBackup
+    } else {
+        EditorState.Sectors := ExtractSectors(EditorState.ConfigData)
+    }
+    EditorState.DefaultSectorsBackup := ""
     EditorState.EditingProfile := ""
     RefreshListView()
     try EditorState.MainGui.Title := AppName " " AppVersion " - 配置设置"
@@ -365,6 +483,16 @@ OpenProfileManagerFromTray(*) {
 
 ProfileSaveAll(*) {
     global ProfileMgrState, EditorState
+    ; 记住当前正被主编辑器编辑的方案所在行（表单改名后按名字就找不到了）
+    prevRow := 0
+    if (EditorState.EditingProfile != "") {
+        loop ProfileMgrState["Items"].Length {
+            if (ProfileMgrState["Items"][A_Index]["name"] = EditorState.EditingProfile) {
+                prevRow := A_Index
+                break
+            }
+        }
+    }
     CommitProfileForm()
 
     err := ValidateProfiles()
@@ -373,25 +501,14 @@ ProfileSaveAll(*) {
         return
     }
 
-    arr := []
-    for it in ProfileMgrState["Items"]
-        arr.Push(Map("name", it["name"], "ahkHandles", it["match"], "sectors", it["sectors"]))
+    SyncItemsToConfigData()
 
-    EditorState.ConfigData["profiles"] := arr
-    EditorState.Modified := true
-
-    ; 名称可能被改过，若主编辑器正编辑其中某个方案，同步改名
-    if (EditorState.EditingProfile != "") {
-        found := false
-        for it in ProfileMgrState["Items"] {
-            if (it["name"] = EditorState.EditingProfile) {
-                found := true
-                break
-            }
-        }
-        if !found
-            EditorState.EditingProfile := ""
-    }
+    ; 当前正编辑的方案被改名时，同步更新 EditingProfile；若该方案已被删除则清空
+    if (prevRow >= 1 && prevRow <= ProfileMgrState["Items"].Length
+        && ProfileMgrState["Items"][prevRow]["name"] != "")
+        EditorState.EditingProfile := ProfileMgrState["Items"][prevRow]["name"]
+    else if (prevRow = 0 && EditorState.EditingProfile != "")
+        EditorState.EditingProfile := ""
 
     ProfileMgrState["Bar"].Text := "已写入内存，共 " arr.Length " 个方案。回到「配置设置」点「保存配置」才会真正落盘，然后托盘「重载脚本」生效。"
     ShowInlineToast(ProfileMgrState["Gui"], "场景方案已更新，记得保存配置并重载脚本。", 3000)
@@ -403,6 +520,12 @@ CloseProfileManager(*) {
     parent := ProfileMgrState["Parent"]
     if !IsObject(g)
         return
+    ; 关闭前自动提交：表单内容与方案列表写回内存配置，避免没点「保存」
+    ; 就关闭导致刚才填的内容在下一次打开时丢失
+    try {
+        CommitProfileForm()
+        SyncItemsToConfigData()
+    }
     ProfileMgrState["Gui"] := 0
     try g.Destroy()
     if IsObject(parent)

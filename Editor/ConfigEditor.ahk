@@ -239,6 +239,8 @@ class EditorState {
     static FunctionList := Map()
     ; 非空 = 主列表当前编辑的是该「场景方案」的扇区，空 = 顶层默认扇区
     static EditingProfile := ""
+    ; 进入方案编辑前对默认扇区工作副本的暂存；「切回默认扇区」时恢复，避免未保存的默认扇区改动丢失
+    static DefaultSectorsBackup := ""
 }
 
 ; 诊断跟踪：仅 --editoropen 模式下写 editor.log，正常运行不产生任何 IO
@@ -611,6 +613,10 @@ FillFunctionCombo(cbo) {
     labelMap := Map()
     if IsObject(EditorState.FunctionList) {
         for fn, cn in EditorState.FunctionList {
+            ; 带「内部函数：」前缀的是需要参数或编辑器环境、无法从菜单/扇区直接调用的
+            ; 辅助函数，不出现在下拉里（保留在映射中以便旧配置回填显示）
+            if RegExMatch(cn, "^内部函数：")
+                continue
             label := FormatFunctionLabel(fn)
             items.Push(label)
             labelMap[fn] := label
@@ -788,6 +794,7 @@ EditSectorDialog(key, isNew := false) {
     current := sec.Has("function") ? sec["function"] : ""
     funcLabelMap := FillFunctionCombo(cboFunc)
     SelectFunctionInCombo(cboFunc, current, funcLabelMap)
+    g.Add("Text", "x10 y+6 w470 c666666", "下拉里只列出可直接调用的功能函数（已给中文名）；需要参数的内部辅助函数不在列表中。")
 
     g.Add("Text", "x10 y+10 w80", "图标文件:")
     txtIconFile := g.Add("Edit", "x+10 w260")

@@ -231,11 +231,18 @@ ShowQuickLaunchManager(*) {
     QuickLaunchMgrGui := g
 
     hint := g.Add("Text", "xm w780 c666666",
-        "每行左侧的复选框：勾选 = 参与「一键启动」，不勾选 = 不启动；勾选状态与托盘「一键启动」子菜单一致，点「保存」立即生效。")
+        "每行左侧的复选框：勾选 = 参与「一键启动」，不勾选 = 不启动；勾选状态与托盘「一键启动」子菜单一致，点「保存」立即生效。`n"
+        . "编辑内容：单击已选中行的单元格（或双击任意单元格）可就地修改，回车确认。")
     hint.SetFont("s9", "微软雅黑")
 
     lv := g.Add("ListView", "xm y+6 w780 h320 Grid -Multi Checked", ["名称", "程序/路径", "启动参数"])
     PopulateQuickLaunchLV(lv, work)
+
+    ; 就地编辑用的浮动输入框：平时隐藏，编辑时移到目标单元格上方
+    cellEd := g.Add("Edit", "x0 y0 w0 h0 Hidden")
+    editRow := 0
+    editCol := 0
+    prevSelRow := 0
 
     btnAdd := g.Add("Button", "xm y+10 w100", "添加程序…")
     btnEdit := g.Add("Button", "x+8 w80", "编辑…")
@@ -254,6 +261,7 @@ ShowQuickLaunchManager(*) {
         EditQuickLaunchDialog(g, entry, true, (res) => AddQuickLaunchRowAndResize(lv, res))
     }
     EditSelected(*) {
+        CommitCellEdit(false)
         row := lv.GetNext()
         if !row {
             ShowInlineToast(g, "请先在列表里选中一个待启动程序。")
@@ -264,13 +272,24 @@ ShowQuickLaunchManager(*) {
         EditQuickLaunchDialog(g, entry, false, (res) => ApplyEditedQuickLaunchRow(lv, row, res))
     }
     DelSelected(*) {
+        CommitCellEdit(false)
         row := lv.GetNext()
         if (row)
             lv.Delete(row)
+        prevSelRow := 0
     }
-    MoveUp(*) => MoveQuickLaunchRow(lv, -1)
-    MoveDown(*) => MoveQuickLaunchRow(lv, 1)
+    MoveUp(*) {
+        CommitCellEdit(false)
+        MoveQuickLaunchRow(lv, -1)
+        prevSelRow := 0
+    }
+    MoveDown(*) {
+        CommitCellEdit(false)
+        MoveQuickLaunchRow(lv, 1)
+        prevSelRow := 0
+    }
     Save(*) {
+        CommitCellEdit(false)
         items := ReadQuickLaunchLV(lv)
         if SaveQuickLaunchConfig(items) {
             try g.Destroy()
@@ -283,9 +302,85 @@ ShowQuickLaunchManager(*) {
         QuickLaunchMgrGui := ""
     }
 
+    ; ---- 单元格就地编辑 ----
+    QLHitFlags(&hRow, &hCol) {
+        pt := Buffer(8, 0)
+        DllCall("GetCursorPos", "Ptr", pt)
+        DllCall("ScreenToClient", "Ptr", lv.Hwnd, "Ptr", pt)
+        info := Buffer(24, 0)
+        NumPut("Int", NumGet(pt, 0, "Int"), info, 0)
+        NumPut("Int", NumGet(pt, 4, "Int"), info, 4)
+        DllCall("SendMessageW", "Ptr", lv.Hwnd, "UInt", 0x1015, "Ptr", 0, "Ptr", info.Ptr, "Ptr")  ; LVM_SUBITEMHITTEST
+        hRow := NumGet(info, 12, "Int") + 1
+        hCol := NumGet(info, 16, "Int") + 1
+        return NumGet(info, 8, "Int")   ; flags：& 8 = LVHT_ONITEMSTATEICON（复选框）
+    }
+
+    StartCellEdit(row, col) {
+        if (editRow)
+            CommitCellEdit(false)
+        flags := QLHitFlags(&hRow, &hCol)
+        if (flags & 8)          ; 点在复选框上：只切换勾选，不进编辑
+            return
+        if (col < 1 && hCol >= 1)
+            col := hCol
+        if (row < 1 || row > lv.GetCount() || col < 1 || col > 3)
+            return
+        rect := Buffer(16, 0)
+        NumPut("Int", 0, rect, 0)        ; LVIR_BOUNDS
+        NumPut("Int", col - 1, rect, 4)  ; top = 子项索引
+        if !DllCall("SendMessageW", "Ptr", lv.Hwnd, "UInt", 0x1012, "Ptr", row - 1, "Ptr", rect.Ptr, "Ptr")  ; LVM_GETSUBITEMRECT
+            return
+        l := NumGet(rect, 0, "Int"), t := NumGet(rect, 4, "Int")
+        r := NumGet(rect, 8, "Int"), b := NumGet(rect, 12, "Int")
+        if (r - l < 8)
+            return
+        lv.GetPos(&lx, &ly)
+        lv.Modify(row, "Select Focus Vis")
+        editRow := row
+        editCol := col
+        cellEd.Move(lx + l + 2, ly + t, r - l - 4, Max(b - t, 22))
+        cellEd.Value := lv.GetText(row, col)
+        cellEd.Visible := true
+        cellEd.Focus()
+    }
+
+    CommitCellEdit(cancel) {
+        if (!editRow)
+            return
+        row := editRow
+        col := editCol
+        editRow := 0
+        editCol := 0
+        cellEd.Visible := false
+        if cancel
+            return
+        val := cellEd.Value
+        c1 := lv.GetText(row, 1)
+        c2 := lv.GetText(row, 2)
+        c3 := lv.GetText(row, 3)
+        if (col = 1)
+            c1 := val
+        else if (col = 2)
+            c2 := val
+        else
+            c3 := val
+        lv.Modify(row, "", c1, c2, c3)
+    }
+
+    OnQLCellClick(ctrl, item, col) {
+        ; 单击已选中行的单元格 → 进入编辑；首击只负责选中
+        if (item > 0 && item = prevSelRow && !editRow)
+            StartCellEdit(item, col)
+        prevSelRow := item
+    }
+
     g.OnEvent("Close", CloseMgr)
     g.OnEvent("Escape", CloseMgr)
-    lv.OnEvent("DoubleClick", EditSelected)
+    lv.OnEvent("Click", OnQLCellClick)
+    lv.OnEvent("DoubleClick", (ctrl, item, col) => StartCellEdit(item, col))
+    cellEd.OnEvent("Enter", (*) => CommitCellEdit(false))
+    cellEd.OnEvent("LostFocus", (*) => CommitCellEdit(false))
     btnAdd.OnEvent("Click", AddFromFile)
     btnEdit.OnEvent("Click", EditSelected)
     btnDel.OnEvent("Click", DelSelected)

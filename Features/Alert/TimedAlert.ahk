@@ -674,6 +674,7 @@ ShowTimedAlertManager(*) {
     btnToggle := g.Add("Button", "x+12 w90", "启用/停用")
     btnTest := g.Add("Button", "x+8 w80", "测试")
     btnAbort := g.Add("Button", "x+12 w150", "取消系统关机/重启")
+    btnClose := g.Add("Button", "x+10 w90", "关闭窗口")
 
     chkAll := g.Add("Checkbox", "xm y+12 w80", "总开关")
     chkSound := g.Add("Checkbox", "x+8 yp w80", "提示音")
@@ -683,8 +684,6 @@ ShowTimedAlertManager(*) {
     cbCorner := g.Add("DropDownList", "x+4 yp-2 w110", TaskCountdownCornerLabels())
     cbCorner.Value := TaskCountdownCornerIndex(AlertCountdownCfg()["corner"])
     g.Add("Text", "x+6 yp+6 w80 c666666", "位置")
-
-    btnClose := g.Add("Button", "x+10 yp-6 w90", "关闭窗口")
 
     ; V0.31.1：倒计时可以显示最近一条 / 指定的若干条 / 全部任务
     g.Add("Text", "xm y+12 w90", "倒计时显示:")
