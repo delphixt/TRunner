@@ -304,6 +304,11 @@ HideStrongAlert(*) {
 ; ------------------------------------------------------------
 ; 界面内轻提示：显示在指定窗口正中，几秒后自动消失
 ;
+; 用 GDI+ 在 32 位 ARGB 位图上画抗锯齿圆角底板和文字，再交给
+; UpdateLayeredWindow 逐像素 alpha 输出 —— 圆角边缘平滑、没有锯齿
+; （Win10 上 DWM 圆角不可用，GDI 圆角区域又是硬边带锯齿；逐像素 alpha
+;   在 Win7~Win11 上都平滑）。GDI+ 不可用时退回普通深色方框。
+;
 ; 用途：代替"请先选中一行""已切换状态"这类不痛不痒的 MsgBox。
 ; MsgBox 有两个毛病：会抢焦点，且被置顶窗口压住就看不见。
 ; 真正的错误/需要用户决策的提示仍用 MsgBox。
@@ -312,25 +317,93 @@ InlineToastGui := ""
 
 ShowInlineToast(ownerGui, text, ms := 2400) {
     global InlineToastGui
-
     HideInlineToast()
 
-    g := Gui("+AlwaysOnTop -Caption +ToolWindow", "TRunnerInlineToast")
-    g.BackColor := "2B2B2B"
-    g.MarginX := 22, g.MarginY := 14
-    g.SetFont("s10", "微软雅黑")
-    g.Add("Text", "cWhite", text)
+    text := String(text)
+    scale := A_ScreenDPI / 96.0
+    fontSize := Round(14 * scale)
+    padX := Round(24 * scale)
+    padY := Round(12 * scale)
+    maxTextW := Round(520 * scale)
+    radius := Round(8 * scale)
 
-    g.Show("AutoSize Hide")
-    g.GetPos(&gx, &gy, &w, &h)   ; 实际宽高由内容撑开
+    ; —— 测量文本块（超宽自动折行）——
+    InitGDIPlus()
+    res := GpCreateTextResources(fontSize, 400, 0xFFFFFFFF)
+    textW := 0, textH := 0
+    if (res[2]) {
+        fmt := 0
+        DllCall("gdiplus\GdipCreateStringFormat", "Int", 0, "Int", 0, "Ptr*", &fmt)
+        mInfo := CreateGpBitmapAndGraphics(1, 1)
+        if (fmt && mInfo[2]) {
+            try DllCall("gdiplus\GdipSetStringFormatFlags", "Ptr", fmt, "Int", 0x4000)  ; NoClip：允许折行
+            sz := GpMeasureTextBlock(mInfo[2], text, [res[1], res[2], res[3], fmt], maxTextW)
+            textW := Ceil(sz[1])
+            textH := Ceil(sz[2])
+        }
+        DisposeGpBitmapGraphics(mInfo)
+        if (fmt)
+            try DllCall("gdiplus\GdipDeleteStringFormat", "Ptr", fmt)
+    }
+    GpDeleteTextResources(res)
 
+    w := Max(Round(96 * scale), textW + padX * 2)
+    h := Max(Round(40 * scale), textH + padY * 2)
+
+    ; —— 绘制：深色圆角底板（半透明 + 1px 柔和描边）+ 居中白字 ——
+    hBmp := 0
+    res2 := GpCreateTextResources(fontSize, 400, 0xFFFFFFFF)
+    drawInfo := CreateGpBitmapAndGraphics(w, h)
+    if (drawInfo[1] && drawInfo[2]) {
+        GpFillRoundRect(drawInfo[2], 0xF2232323, 0, 0, w, h, radius, 0x38FFFFFF)
+        if (res2[2])
+            GpDrawTextInBox(drawInfo[2], text, res2, w / 2, h / 2, w - padX, h)
+        hBmp := GpBitmapToHBITMAP(drawInfo[1])
+    }
+    DisposeGpBitmapGraphics(drawInfo)
+    GpDeleteTextResources(res2)
+
+    if (!hBmp) {
+        ; GDI+ 绘制失败兜底：普通深色方框提示，至少保证文字可见
+        fg := Gui("+AlwaysOnTop -Caption +ToolWindow", "TRunnerInlineToast")
+        fg.BackColor := "2B2B2B"
+        fg.MarginX := 18, fg.MarginY := 12
+        fg.SetFont("s10", "微软雅黑")
+        fg.Add("Text", "cWhite", text)
+        fg.Show("AutoSize Hide")
+        fg.GetPos(&gx, &gy, &fw, &fh)
+        fx := "", fy := ""
+        if IsObject(ownerGui) {
+            try {
+                ownerGui.GetPos(&ox, &oy, &ow, &oh)
+                fx := ox + (ow - fw) // 2
+                fy := oy + (oh - fh) // 2
+            }
+        }
+        if (fx = "" || fy = "") {
+            fx := (A_ScreenWidth - fw) // 2
+            fy := Round(A_ScreenHeight * 0.35)
+        }
+        if (fx < 0)
+            fx := 0
+        if (fy < 0)
+            fy := 0
+        fg.Show("x" fx " y" fy " NoActivate")
+        InlineToastGui := fg
+        TimerManager.After("InlineToastHide", HideInlineToast, ms)
+        return
+    }
+
+    ; —— 定位：宿主窗口正中；无宿主（或取不到位置）则屏幕水平居中偏上 ——
+    x := "", y := ""
     if IsObject(ownerGui) {
         try {
             ownerGui.GetPos(&ox, &oy, &ow, &oh)
-            x := ox + (ow - w) // 2
-            y := oy + (oh - h) // 2
+            x := Round(ox + (ow - w) / 2)
+            y := Round(oy + (oh - h) / 2)
         }
-    } else {
+    }
+    if (x = "" || y = "") {
         x := (A_ScreenWidth - w) // 2
         y := Round(A_ScreenHeight * 0.35)
     }
@@ -339,34 +412,14 @@ ShowInlineToast(ownerGui, text, ms := 2400) {
     if (y < 0)
         y := 0
 
-    g.Show("x" x " y" y " NoActivate")
-    try ApplyToastWindowStyles(g.Hwnd)
-    ApplyToastRoundedCorner(g.Hwnd)
+    ; WS_EX_LAYERED(0x80000) + UpdateLayeredWindow：逐像素 alpha，圆角自然抗锯齿
+    g := Gui("+AlwaysOnTop -Caption +ToolWindow +E0x80000", "TRunnerInlineToast")
+    g.Show("x" x " y" y " w" w " h" h " NoActivate")
+    UpdateLayeredWindowEx(g.Hwnd, hBmp, w, h, 255, true, x, y)
+    DllCall("gdi32\DeleteObject", "Ptr", hBmp)   ; 位图内容已被分层窗口复制，可立即释放
 
     InlineToastGui := g
     TimerManager.After("InlineToastHide", HideInlineToast, ms)
-}
-
-; 轻提示圆角：Win11 走 DWM 小圆角（半径约 8px，柔和但不过分），
-; Win10 等旧系统 DwmSetWindowAttribute 不认识该属性，退回 GDI 圆角区域
-ApplyToastRoundedCorner(hwnd) {
-    if !hwnd
-        return
-    try {
-        if (DllCall("dwmapi\DwmSetWindowAttribute", "Ptr", hwnd,
-            "UInt", 33, "Int*", 2, "UInt", 4) = 0)   ; DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUNDSMALL
-            return
-    }
-    try {
-        rect := Buffer(16, 0)
-        DllCall("GetWindowRect", "Ptr", hwnd, "Ptr", rect)
-        w := NumGet(rect, 8, "Int") - NumGet(rect, 0, "Int")
-        h := NumGet(rect, 12, "Int") - NumGet(rect, 4, "Int")
-        rgn := DllCall("gdi32\CreateRoundRectRgn", "Int", 0, "Int", 0,
-            "Int", w + 1, "Int", h + 1, "Int", 8, "Int", 8, "Ptr")
-        if (rgn)
-            DllCall("SetWindowRgn", "Ptr", hwnd, "Ptr", rgn, "Int", true)
-    }
 }
 
 HideInlineToast(*) {

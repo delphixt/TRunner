@@ -184,9 +184,12 @@ LoadConfig(isReload := false) {
     DefaultConfig := LoadSectorsFromObj(jsonObj)
 
     ; --- Profile ---
+    ; 三个内置场景（Chrome 浏览器 / WPS 办公 / Word/Excel）：
+    ; 旧版「案例：…」自动改名、匹配条件对齐、失效路径修复（保留有效/自定义项）
     Profiles := Map()
     CurrentProfile := ""
     if jsonObj.Has("profiles") && Type(jsonObj["profiles"]) = "Array" {
+        try RefreshBuiltinProfileRaw(jsonObj["profiles"])
         for profileObj in jsonObj["profiles"] {
             if (Type(profileObj) != "Map" || !profileObj.Has("name"))
                 continue
@@ -201,6 +204,12 @@ LoadConfig(isReload := false) {
                 profileData["sectors"] := Map()
             Profiles[profileName] := profileData
         }
+    }
+    ; 配置里完全没有可用场景方案时，直接启用内置三场景（开箱即用）
+    if (MapCount(Profiles) = 0) {
+        try SeedBuiltinProfilesRuntime()
+        if (MapCount(Profiles) > 0)
+            LogInfo("CFG", "builtin_profiles_enabled count=" MapCount(Profiles))
     }
 
     ; --- 一键启动列表（顶层 quickLaunch 数组，可选）---

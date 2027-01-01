@@ -226,16 +226,17 @@ ShowQuickLaunchManager(*) {
 
     g := Gui("", "管理待启动程序 - " AppName " " AppVersion)
     g.SetFont("s10", "微软雅黑")
-    g.MarginX := 10
-    g.MarginY := 10
     QuickLaunchMgrGui := g
 
-    hint := g.Add("Text", "xm w780 c666666",
-        "每行左侧的复选框：勾选 = 参与「一键启动」，不勾选 = 不启动；勾选状态与托盘「一键启动」子菜单一致，点「保存」立即生效。`n"
-        . "编辑内容：单击已选中行的单元格（或双击任意单元格）可就地修改，回车确认。")
+    ; 纯固定坐标布局 + AutoSize：先建提示文字再显式定高（换字体后文字换行
+    ; 也不会撑出控件框压住列表），下方控件全部按固定 Y 排布，杜绝重叠遮挡
+    hint := g.Add("Text", "x14 y12 w792 h44 c666666",
+        "左侧复选框：勾选 = 参与「一键启动」，不勾选 = 不启动；与托盘「一键启动」子菜单勾选状态一致，点「保存」立即生效。`n"
+        . "就地编辑：单击已选中行的单元格（或双击任意单元格）修改，回车确认，Esc 取消。")
     hint.SetFont("s9", "微软雅黑")
+    hint.Move(14, 12, 792, 44)
 
-    lv := g.Add("ListView", "xm y+6 w780 h320 Grid -Multi Checked", ["名称", "程序/路径", "启动参数"])
+    lv := g.Add("ListView", "x14 y62 w792 h320 Grid Checked", ["名称", "程序/路径", "启动参数"])
     PopulateQuickLaunchLV(lv, work)
 
     ; 就地编辑用的浮动输入框：平时隐藏，编辑时移到目标单元格上方
@@ -244,14 +245,18 @@ ShowQuickLaunchManager(*) {
     editCol := 0
     prevSelRow := 0
 
-    btnAdd := g.Add("Button", "xm y+10 w100", "添加程序…")
-    btnEdit := g.Add("Button", "x+8 w80", "编辑…")
-    btnDel := g.Add("Button", "x+8 w70", "删除")
-    btnUp := g.Add("Button", "x+16 w70", "上移")
-    btnDown := g.Add("Button", "x+8 w70", "下移")
+    btnAdd := g.Add("Button", "x14 y392 w110 h28", "添加程序…")
+    btnEdit := g.Add("Button", "x132 y392 w80 h28", "编辑…")
+    btnDel := g.Add("Button", "x220 y392 w70 h28", "删除")
+    btnUp := g.Add("Button", "x306 y392 w70 h28", "上移")
+    btnDown := g.Add("Button", "x384 y392 w70 h28", "下移")
 
-    btnSave := g.Add("Button", "xm y+16 w90 Default", "保存")
-    btnCancel := g.Add("Button", "x+10 w90", "取消")
+    btnSave := g.Add("Button", "x14 y432 w90 h28", "保存")
+    btnCancel := g.Add("Button", "x112 y432 w90 h28", "取消")
+
+    ; 隐藏的默认按钮：唯一用途是接住编辑框里按下的回车（提交编辑）；
+    ; 「保存」不再设 Default，避免编辑时按回车误触发保存
+    btnEnter := g.Add("Button", "x0 y0 w1 h1 Hidden Default", "确定")
 
     AddFromFile(*) {
         chosen := FileSelect(1, , "选择待启动程序", "程序 (*.exe;*.lnk;*.bat;*.cmd;*.ps1;*.msc)")
@@ -298,6 +303,8 @@ ShowQuickLaunchManager(*) {
         }
     }
     CloseMgr(*) {
+        if (editRow)
+            CommitCellEdit(true)   ; 放弃未提交内容，避免销毁控件后再访问它
         try g.Destroy()
         QuickLaunchMgrGui := ""
     }
@@ -368,6 +375,22 @@ ShowQuickLaunchManager(*) {
         lv.Modify(row, "", c1, c2, c3)
     }
 
+    ; 回车提交（由隐藏的默认按钮接住）：提交后焦点还给列表，方便继续操作
+    SubmitEditFromEnter(*) {
+        CommitCellEdit(false)
+        try lv.Focus()
+    }
+
+    ; Esc：编辑中只取消本次编辑，否则才关闭窗口
+    HandleEscape(*) {
+        if (editRow) {
+            CommitCellEdit(true)
+            try lv.Focus()
+            return
+        }
+        CloseMgr()
+    }
+
     ; AHK 2.0.19 的 ListView "Click"/"DoubleClick" 事件只回传 2 个参数
     ; (ctrl, item)，回调带 3 个必选参数会在注册时抛 "Invalid callback function"；
     ; 列号改由 StartCellEdit 内部用 LVM_SUBITEMHITTEST 现场探测（传 0）
@@ -379,11 +402,13 @@ ShowQuickLaunchManager(*) {
     }
 
     g.OnEvent("Close", CloseMgr)
-    g.OnEvent("Escape", CloseMgr)
+    g.OnEvent("Escape", HandleEscape)
     lv.OnEvent("Click", OnQLCellClick)
     lv.OnEvent("DoubleClick", (ctrl, item) => StartCellEdit(item, 0))
-    cellEd.OnEvent("Enter", (*) => CommitCellEdit(false))
-    cellEd.OnEvent("LostFocus", (*) => CommitCellEdit(false))
+    ; Edit 控件只有 Change / Focus / LoseFocus 三个事件（没有 Enter，也不是
+    ; LostFocus）；回车提交由隐藏的默认按钮接住，失去焦点则自动提交
+    cellEd.OnEvent("LoseFocus", (*) => CommitCellEdit(false))
+    btnEnter.OnEvent("Click", (*) => SubmitEditFromEnter())
     btnAdd.OnEvent("Click", AddFromFile)
     btnEdit.OnEvent("Click", EditSelected)
     btnDel.OnEvent("Click", DelSelected)
@@ -392,7 +417,7 @@ ShowQuickLaunchManager(*) {
     btnSave.OnEvent("Click", Save)
     btnCancel.OnEvent("Click", CloseMgr)
 
-    g.Show("w800 h468")
+    g.Show("AutoSize")
 }
 
 MakeQuickLaunchEntryFromPath(path) {
@@ -409,15 +434,10 @@ PopulateQuickLaunchLV(lv, items) {
 }
 
 AutoSizeQuickLaunchLV(lv) {
-    if (lv.GetCount() = 0) {
-        loop 3
-            lv.ModifyCol(A_Index, "AutoHdr")
-        try lv.ModifyCol(2, 360)
-        return
-    }
-    loop 3
-        lv.ModifyCol(A_Index, "AutoHdr")
-    try lv.ModifyCol(2, 360)
+    ; 固定三列宽度（合计 770 < 列表宽 792），避免长路径把列撑得溢出窗口
+    lv.ModifyCol(1, 170)
+    lv.ModifyCol(2, 470)
+    lv.ModifyCol(3, 130)
 }
 
 ListViewAddQuickLaunchRow(lv, it) {

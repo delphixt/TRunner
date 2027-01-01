@@ -14,7 +14,7 @@ BuildTrayMenu() {
     ; ---- 扇区菜单：同时作为托盘默认项，双击托盘图标即弹出 ----
     SectorMenuLabel := "扇区菜单`tWin+Shift+A"
     m.Add(SectorMenuLabel, ShowSectorMenu)
-    try m.SetIcon(SectorMenuLabel, "shell32.dll", 21)
+    try m.SetIcon(SectorMenuLabel, "shell32.dll", 322)
     m.Add()
     ; ---- 系统功能 ----
     m.Add("暂停脚本", ToggleSuspend)
@@ -50,7 +50,7 @@ BuildTrayMenu() {
     ; ---- 一键启动：单项带子菜单（点击项本体只展开子菜单；子菜单内可勾选待启动程序、管理列表）----
     QuickLaunchMenu := BuildQuickLaunchMenu()
     m.Add("一键启动", QuickLaunchMenu)
-    try m.SetIcon("一键启动", "shell32.dll", 137)
+    try m.SetIcon("一键启动", "imageres.dll", 281)
 
     m.Add()
 
