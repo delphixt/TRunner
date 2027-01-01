@@ -539,7 +539,20 @@ LoadFunctionsFromFile() {
         "ToggleShowSectorIcon", "显示扇区图标",
         "ReloadScript", "重载脚本",
         "ForceRefreshTRunner", "刷新界面",
-        "ExitTRunner", "退出"
+        "ExitTRunner", "退出",
+        "LaunchQuickLaunchAll", "一键启动：启动全部勾选程序",
+        "ShowQuickLaunchManager", "一键启动：管理待启动程序",
+        "ToggleStartup", "切换开机启动",
+        "CancelScheduledShutdown", "取消已排定的关机/重启",
+        "CaptureScreenToFile", "截图并保存到文件",
+        "OpenScreensFolder", "打开截图文件夹",
+        "ClearClipboardHistory", "清空剪贴板历史",
+        "TestAlertNotification", "测试提醒通知",
+        "OpenCircleMenuFromHotkey", "呼出圆形菜单",
+        "OpenGlobalSettings", "打开全局设置",
+        "OpenProfileManager", "打开场景方案管理",
+        "OpenProfileManagerFromTray", "打开场景方案（托盘入口）",
+        "ExitHiddenManager", "退出窗口隐藏管理"
     )
 
     dirs := ["Core", "UI", "Tray", "Editor", "Features", "Features\Apps", "Features\Windows",
@@ -618,6 +631,24 @@ SelectFunctionInCombo(cbo, fn, labelMap) {
         cbo.Text := fn
 }
 
+; 背景模式：配置值 ↔ 中文显示（配置文件里仍存 default/transparent/comfortable）
+BackgroundModeZh(en) {
+    return en = "default" ? "标准" : en = "transparent" ? "全透明" : en = "comfortable" ? "宽松" : en
+}
+
+BackgroundModeEn(zh) {
+    return zh = "标准" ? "default" : zh = "全透明" ? "transparent" : zh = "宽松" ? "comfortable" : zh
+}
+
+; 扇区类型的中文显示名 ↔ 配置值映射（配置文件里仍存 run/menu/function）
+SectorTypeZh(en) {
+    return en = "run" ? "启动程序" : en = "menu" ? "子菜单" : en = "function" ? "系统功能" : en
+}
+
+SectorTypeEn(zh) {
+    return zh = "启动程序" ? "run" : zh = "子菜单" ? "menu" : zh = "系统功能" ? "function" : zh
+}
+
 SortNumeric(arr) {
     out := []
     for _, v in arr
@@ -692,9 +723,12 @@ RefreshListView() {
         sectorType := sec.Has("type") ? sec["type"] : "run"
         if (sectorType = "run")
             target := sec.Has("target") ? sec["target"] : ""
-        else if (sectorType = "function")
-            target := sec.Has("function") ? sec["function"] : ""
-        lv.Add(, key, sec.Has("name") ? sec["name"] : "", sectorType, target, sec.Has("icon") ? sec["icon"] : "")
+        else if (sectorType = "function") {
+            fn := sec.Has("function") ? sec["function"] : ""
+            cn := GetFunctionDisplayName(fn)
+            target := (cn != fn && cn != "") ? fn "（" cn "）" : fn
+        }
+        lv.Add(, key, sec.Has("name") ? sec["name"] : "", SectorTypeZh(sectorType), target, sec.Has("icon") ? sec["icon"] : "")
     }
     loop 5
         lv.ModifyCol(A_Index, "AutoHdr")
@@ -746,7 +780,7 @@ EditSectorDialog(key, isNew := false) {
     txtName := g.Add("Edit", "x+10 w320", sec["name"])
     g.Add("Text", "x10 y+10 w80", "类型:")
     typeIndex := sec["type"] = "run" ? 1 : sec["type"] = "menu" ? 2 : 3
-    cbType := g.Add("DropDownList", "x+10 w140 Choose" typeIndex, ["run", "menu", "function"])
+    cbType := g.Add("DropDownList", "x+10 w140 Choose" typeIndex, ["启动程序", "子菜单", "系统功能"])
     g.Add("Text", "x10 y+10 w80", "目标:")
     txtTarget := g.Add("Edit", "x+10 w320", sec.Has("target") ? sec["target"] : "")
     g.Add("Text", "x10 y+10 w80", "函数名:")
@@ -784,7 +818,7 @@ EditSectorDialog(key, isNew := false) {
     btnCancel := g.Add("Button", "x+10 w80", "取消")
 
     UpdateFields(*) {
-        t := cbType.Text
+        t := SectorTypeEn(cbType.Text)
         txtTarget.Enabled := (t = "run")
         cboFunc.Enabled := (t = "function")
         btnMenu.Enabled := (t = "menu")
@@ -816,16 +850,16 @@ EditSectorDialog(key, isNew := false) {
             ShowInlineToast(g, "编号 " newKey " 已存在，请换一个。")
             return
         }
-        if (cbType.Text = "run") {
+        if (SectorTypeEn(cbType.Text) = "run") {
             debouncer.Stop()
             debouncer.Execute()
         }
-        if (Trim(txtName.Value) = "" && cbType.Text != "function") {
+        if (Trim(txtName.Value) = "" && SectorTypeEn(cbType.Text) != "function") {
             ShowInlineToast(g, "请填写扇区名称，否则圆环上会显示为空白。")
             return
         }
         sec["name"] := Trim(txtName.Value)
-        sec["type"] := cbType.Text
+        sec["type"] := SectorTypeEn(cbType.Text)
         sec["target"] := Trim(txtTarget.Value)
         sec["function"] := ParseFunctionNameFromLabel(cboFunc.Text)
         sec["icon"] := IconEditor.Read(txtIconFile, txtIconIndex)
@@ -962,7 +996,9 @@ PopulateItemLV(lv, items) {
     for item in items {
         if Type(item) != "Map"
             continue
-        lv.Add(, item.Has("text") ? item["text"] : "", item.Has("cmd") ? item["cmd"] : "", item.Has("icon") ? item["icon"] : "")
+        cmd := item.Has("cmd") ? item["cmd"] : ""
+        dispText := (cmd = "---") ? "── 分隔线 ──" : (item.Has("text") ? item["text"] : "")
+        lv.Add(, dispText, cmd, item.Has("icon") ? item["icon"] : "")
     }
     loop 3
         lv.ModifyCol(A_Index, "AutoHdr")
@@ -972,8 +1008,9 @@ ReadItemLV(lv) {
     items := []
     loop lv.GetCount() {
         m := Map()
-        m["text"] := lv.GetText(A_Index, 1)
-        m["cmd"] := lv.GetText(A_Index, 2)
+        cmd := lv.GetText(A_Index, 2)
+        m["text"] := (cmd = "---") ? "" : lv.GetText(A_Index, 1)
+        m["cmd"] := cmd
         m["icon"] := lv.GetText(A_Index, 3)
         items.Push(m)
     }
@@ -1076,8 +1113,8 @@ MoveListViewRowToEdge(lv, toTop) {
 }
 
 OpenMenuItemEditor(parent, lv, row) {
-    text := row ? lv.GetText(row, 1) : ""
     cmd := row ? lv.GetText(row, 2) : ""
+    text := (row && cmd = "---") ? "" : (row ? lv.GetText(row, 1) : "")
     icon := row ? lv.GetText(row, 3) : ""
     parent.Opt("+Disabled")
     g := CreateMenuItemEditorGui(text, cmd, icon, row, parent, lv)
@@ -1090,7 +1127,7 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
     g.Add("Text", "x10 y10 w70", "文本:")
     txtText := g.Add("Edit", "x+10 w350", defText)
     g.Add("Text", "x10 y+12 w70", "类型:")
-    cbType := g.Add("DropDownList", "x+10 w180 Choose1", ["运行命令", "内部函数", "子菜单"])
+    cbType := g.Add("DropDownList", "x+10 w180 Choose1", ["运行命令", "内部函数", "子菜单", "分隔线"])
     g.Add("Text", "x10 y+12 w70", "函数:")
     cbo := g.Add("ComboBox", "x+10 w350")
     menuFuncLabelMap := FillFunctionCombo(cbo)
@@ -1108,9 +1145,11 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
 
     DetectType() {
         cmd := Trim(defCmd)
-        if SubStr(cmd, 1, 1) = ">"
+        if (cmd = "---") {
+            cbType.Value := 4
+        } else if SubStr(cmd, 1, 1) = ">" {
             cbType.Value := 3
-        else if RegExMatch(cmd, "i)^function:(.+)$", &m) {
+        } else if RegExMatch(cmd, "i)^function:(.+)$", &m) {
             cbType.Value := 2
             SelectFunctionInCombo(cbo, Trim(m[1]), menuFuncLabelMap)
         } else {
@@ -1119,12 +1158,24 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
     }
     Update(*) {
         t := cbType.Value
-        txtCmd.Enabled := (t != 2)
+        txtText.Enabled := (t != 4)
+        txtCmd.Enabled := (t = 1 || t = 3)
         cbo.Enabled := (t = 2)
+        txtIconFile.Enabled := (t != 4)
+        txtIconIndex.Enabled := (t != 4)
+        btnBrowse.Enabled := (t != 4)
         if (t = 1)
             debounce.Enable()
         else
             debounce.Disable()
+    }
+    ; 命令框输入 --- 时实时识别为分隔线
+    DetectSeparatorLive(*) {
+        if (Trim(txtCmd.Value) = "---" && cbType.Value != 4) {
+            cbType.Value := 4
+            Update()
+            ShowInlineToast(g, "已识别为分隔线：文本、函数、命令、图标均可留空。")
+        }
     }
     DetectType()
     Update()
@@ -1138,6 +1189,7 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
         txtText.Value := GetFunctionDisplayName(fn)
     }
     cbo.OnEvent("Change", OnMenuFunctionChange)
+    txtCmd.OnEvent("Change", DetectSeparatorLive)
     txtCmd.OnEvent("Change", debounce.changeHandler)
     txtCmd.OnEvent("LoseFocus", debounce.loseFocusHandler)
     BrowseMenuIcon(*) {
@@ -1158,7 +1210,11 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
         }
         text := Trim(txtText.Value)
         cmd := Trim(txtCmd.Value)
-        if (text = "") {
+        if (cbType.Value = 4) {
+            ; 分隔线：所有字段均可留空，配置里 cmd 固定为 ---
+            text := ""
+            cmd := "---"
+        } else if (text = "") {
             ShowInlineToast(g, "菜单项文本不能为空。")
             return
         }
@@ -1176,11 +1232,11 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
             }
             if SubStr(cmd, 1, 1) != ">"
                 cmd := ">" cmd
-        } else if (cmd = "") {
+        } else if (cbType.Value = 1 && cmd = "") {
             ShowInlineToast(g, "请输入要运行的命令。")
             return
         }
-        icon := IconEditor.Read(txtIconFile, txtIconIndex)
+        icon := (cbType.Value = 4) ? "" : IconEditor.Read(txtIconFile, txtIconIndex)
         if row
             lvCtrl.Modify(row, , text, cmd, icon)
         else
@@ -1190,7 +1246,7 @@ CreateMenuItemEditorGui(defText, defCmd := "", defIcon := "", row := 0, parentGu
     }
     g.OnEvent("Close", Close)
     g.OnEvent("Escape", Close)
-    g.Add("Text", "x10 y+12 w470 c666666", "运行命令改为新的 EXE 后，图标文件与索引自动跟随（原有图标会被替换）；仅本次编辑中手工填写或「浏览...」选过图标后才不再被覆盖。")
+    g.Add("Text", "x10 y+12 w470 c666666", "可空与必填：文本必填（分隔线可为空）；命令必填（类型=运行命令/子菜单时），输入 --- 自动识别为分隔线；函数必选（类型=内部函数时）；图标可空。运行命令改为新的 EXE 后图标自动跟随，仅本次手工改过图标才不再覆盖。")
     ok := g.Add("Button", "x10 y+18 w90 Default", "确定")
     cancel := g.Add("Button", "x+10 w90", "取消")
     ok.OnEvent("Click", Save)
@@ -1405,8 +1461,8 @@ OpenGlobalSettings(*) {
     g.Add("Text", "x20 y+10 w130", "取消半径(圆心区域):")
     edtEscape := g.Add("Edit", "x150 yp-4 w100 Number", app.Has("escapeRadius") ? app["escapeRadius"] : 40)
     g.Add("Text", "x20 y+10 w120", "背景模式:")
-    cbBg := g.Add("DropDownList", "x150 yp-4 w100", ["default", "transparent", "comfortable"])
-    cbBg.Text := app.Has("background") ? app["background"] : "default"
+    cbBg := g.Add("DropDownList", "x150 yp-4 w100", ["标准", "全透明", "宽松"])
+    cbBg.Text := BackgroundModeZh(app.Has("background") ? app["background"] : "default")
     g.Add("Text", "x20 y+10 w120", "背景透明度:")
     edtAlpha := g.Add("Edit", "x150 yp-4 w100 Number", app.Has("backgroundAlpha") ? app["backgroundAlpha"] : 230)
     ; V0.31.1：倒计时浮窗背景透明度（只改底板，文字不透明）
@@ -1445,7 +1501,7 @@ OpenGlobalSettings(*) {
         appMap["fontWeight"] := SafeIntegerValue(edtWeight, 700, 100, 900)
         appMap["iconSize"] := (cbIconSize.Value = 1) ? "small" : ((cbIconSize.Value = 3) ? "large" : "medium")
         appMap["escapeRadius"] := SafeIntegerValue(edtEscape, 40, 10, 300)
-        appMap["background"] := cbBg.Text
+        appMap["background"] := BackgroundModeEn(cbBg.Text)
         appMap["backgroundAlpha"] := SafeIntegerValue(edtAlpha, 230, 0, 255)
         appMap["countdownBgAlpha"] := SafeIntegerValue(edtCdAlpha, 165, 0, 255)
         appMap["highlightColor"] := SafeHexColor(edtHi.Value, "3399FF")

@@ -242,14 +242,14 @@
 </section>
 
 <section id="s6">
-  <h2>6. 扇区：类型 / 图标 / 编号</h2>
-  <h3>6.1 三种类型</h3>
+  <h2>6. 扇区：类型 / 图标 / 编号</h2>  <h3>6.1 三种类型</h3>
+  <p>配置编辑器里显示为中文名，配置文件中仍存英文值：</p>
   <table>
-    <thead><tr><th>类型</th><th>作用</th><th>关键字段</th></tr></thead>
+    <thead><tr><th>界面显示</th><th>配置值</th><th>作用</th><th>关键字段</th></tr></thead>
     <tbody>
-      <tr><td><code>run</code></td><td>运行程序 / 打开文件 / 打开网址</td><td><code>target</code></td></tr>
-      <tr><td><code>menu</code></td><td>弹出子菜单</td><td><code>items</code>、<code>sub</code></td></tr>
-      <tr><td><code>function</code></td><td>调用程序内置函数</td><td><code>function</code></td></tr>
+      <tr><td>启动程序</td><td><code>run</code></td><td>运行程序 / 打开文件 / 打开网址</td><td><code>target</code></td></tr>
+      <tr><td>子菜单</td><td><code>menu</code></td><td>弹出子菜单</td><td><code>items</code>、<code>sub</code></td></tr>
+      <tr><td>系统功能</td><td><code>function</code></td><td>调用程序内置函数</td><td><code>function</code></td></tr>
     </tbody>
   </table>
   <p><code>target</code> 支持环境变量（如 <code>%SystemRoot%\System32\calc.exe</code>）与网址；含空格的路径不用加引号，程序会自动识别。</p>
@@ -260,6 +260,7 @@
     <li><code>function:函数名</code> —— 调用内置函数</li>
     <li><code>&gt;子菜单名</code> —— 引用 <code>sub</code> 里定义的同名子菜单</li>
   </ul>
+  <p>「编辑菜单项」对话框里：文本必填（分隔线可为空）；命令必填（运行命令 / 子菜单时），输入 <code>---</code> 会<strong>实时识别为分隔线</strong>（也可直接在类型下拉里选「分隔线」，此时所有字段均可留空）；函数在类型为「内部函数」时必选；图标可空。</p>
 
   <h3>6.3 图标写法</h3>
   <table>
@@ -443,6 +444,7 @@
     <li>「添加程序…」支持 EXE、快捷方式（.lnk）、批处理等；「编辑…」对话框内也有「参与『立即启动全部』」复选框；</li>
     <li>「上移 / 下移」调整启动顺序，「保存」写回 <code>Settings.json</code> 的 <code>quickLaunch</code> 键（含自动备份）。</li>
   </ul>
+  <p><strong>放进扇区或菜单：</strong>把「一键启动」做成扇区或菜单项——扇区类型选<strong>系统功能</strong>（<code>function</code>），函数选「一键启动：启动全部勾选程序」（<code>LaunchQuickLaunchAll</code>）；菜单类型扇区里新增菜单项，类型选<strong>内部函数</strong>，同样选该函数。也可以选「一键启动：管理待启动程序」直接打开管理窗口。</p>
 </section>
 
 <section id="s12">
